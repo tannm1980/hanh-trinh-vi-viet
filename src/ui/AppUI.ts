@@ -135,32 +135,56 @@ export class AppUI {
     this.isInGame = false;
     this.bridge.stopToIdle();
 
+    const nextId = Math.min(this.saveMgr.getData().unlockedLevel, LEVELS.length);
+    const nextLvl = getLevelById(nextId);
+
     this.root.innerHTML = `
       <div class="screen-full">
         <div class="prologue-body">
           <div class="mascot-emblem">${beGaoSvg(true, true)}</div>
-          <p class="side-kicker" style="margin-bottom:4px;">SỔ BẾP GIA TRUYỀN</p>
+          <p class="side-kicker" style="margin-bottom:3px;">SỔ BẾP GIA TRUYỀN</p>
           <h1 class="folk-title" style="font-size:30px;">Hành Trình Vị Việt</h1>
-          <p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-soft);font-weight:600;">
-            Cùng Bé Gạo Khám Phá 10 Món Ăn Ba Miền
+          <p style="margin:6px 0 0;font-size:12.5px;color:var(--ink-soft);line-height:1.48;max-width:340px;">
+            Cùng <strong>Bé Gạo</strong> bay qua 3 miền gom lại 10 trang Sổ Bếp của Bà và khám phá tinh hoa ẩm thực Việt!
           </p>
 
-          <div class="prologue-story-box">
-            Một đêm gió lớn trước ngày đoàn viên, <strong>10 trang Sổ Bếp gia truyền của Bà</strong> bị gió cuốn bay khắp
-            Bắc – Trung – Nam.<br /><br />
-            <strong>Bé Gạo</strong> đội nón lá, vỗ đôi cánh lá lúa xanh lên đường! Hãy đồng hành cùng Bé Gạo thu nhặt
-            nguyên liệu, giành lại từng trang công thức và khám phá lịch sử ẩm thực Việt Nam.
+          <div class="prologue-mini-steps">
+            <div class="mini-step-pill">
+              <span>👆</span>
+              <span>Chạm để bay</span>
+            </div>
+            <div class="mini-step-pill">
+              <span>🧺</span>
+              <span>Nhặt nguyên liệu</span>
+            </div>
+            <div class="mini-step-pill">
+              <span>📜</span>
+              <span>Mở công thức</span>
+            </div>
           </div>
 
           <div class="prologue-actions">
-            <button class="btn btn-primary" id="btn-start-journey">🌾 Bắt Đầu Hành Trình</button>
-            <button class="btn btn-secondary" id="btn-open-book-intro">📖 Xem Sổ Bếp Gia Truyền</button>
+            <button class="btn btn-play-hero" id="btn-play-now">
+              ▶ CHƠI NGAY · Màn ${nextLvl.id}: ${nextLvl.dishName}
+            </button>
+            <div class="prologue-secondary-row">
+              <button class="btn btn-secondary" id="btn-open-map">🗺️ Chọn Màn (10 Món)</button>
+              <button class="btn btn-secondary" id="btn-open-book-intro">📖 Sổ Bếp</button>
+            </div>
           </div>
         </div>
       </div>
     `;
 
-    this.root.querySelector('#btn-start-journey')?.addEventListener('click', () => {
+    this.root.querySelector('#btn-play-now')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      this.saveMgr.markPrologueSeen();
+      const firstTime = !this.saveMgr.getData().tutorialSeen;
+      this.saveMgr.markTutorialSeen();
+      this.launchLevel(nextLvl.id, firstTime);
+    });
+
+    this.root.querySelector('#btn-open-map')?.addEventListener('click', () => {
       this.soundMgr.playClick();
       this.saveMgr.markPrologueSeen();
       this.renderWorldMap();
@@ -181,6 +205,8 @@ export class AppUI {
     const completed = this.saveMgr.getCompletedLevelIds();
     const totalStars = this.saveMgr.getTotalStars();
     const allDone = this.saveMgr.isAllCompleted() || save.testUnlockAll;
+    const nextPlayableId = Math.min(save.unlockedLevel, LEVELS.length);
+    const nextPlayable = getLevelById(nextPlayableId);
 
     const renderGroup = (groupKey: 'bac' | 'trung' | 'nam', title: string, desc: string): string => {
       const items = LEVELS.filter((l) => l.regionGroup === groupKey);
@@ -189,6 +215,7 @@ export class AppUI {
           const unlocked = this.saveMgr.isLevelUnlocked(lvl.id);
           const prog = this.saveMgr.getLevelProgress(lvl.id);
           const stars = prog?.stars ?? 0;
+          const isCurrent = lvl.id === nextPlayableId && !prog?.completed;
           const rating = unlocked
             ? '⭐'.repeat(stars) + '<span style="opacity:0.25;">⭐</span>'.repeat(3 - stars)
             : '🔒';
@@ -201,7 +228,7 @@ export class AppUI {
           if (lvl.requireOrder) tags.push('Đúng thứ tự');
 
           return `
-            <button class="level-row ${unlocked ? '' : 'locked'}" data-level-id="${lvl.id}">
+            <button class="level-row ${unlocked ? '' : 'locked'} ${isCurrent ? 'is-current' : ''}" data-level-id="${lvl.id}">
               <div class="level-badge">${lvl.dishEmoji}</div>
               <div class="level-meta">
                 <div class="level-name">Màn ${lvl.id}: ${lvl.dishName}</div>
@@ -212,6 +239,7 @@ export class AppUI {
               </div>
               <div class="level-right">
                 <div class="flames">${rating}</div>
+                ${unlocked ? `<div class="play-pill">▶ ${prog?.completed ? 'Chơi lại' : 'Chơi'}</div>` : ''}
               </div>
             </button>
           `;
@@ -250,6 +278,20 @@ export class AppUI {
         </header>
 
         <div class="map-scroll">
+          <button class="quick-play-card" id="btn-quick-play">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <div style="font-size:28px;flex-shrink:0;">${nextPlayable.dishEmoji}</div>
+              <div style="min-width:0;">
+                <div style="font-size:10.5px;font-weight:800;letter-spacing:0.8px;color:#ffe285;">BẤM ĐỂ CHƠI NGAY</div>
+                <div style="font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                  Màn ${nextPlayable.id}: ${nextPlayable.dishName}
+                </div>
+                <div style="font-size:11px;opacity:0.9;">${nextPlayable.region} · ${nextPlayable.ingredients.length} nguyên liệu</div>
+              </div>
+            </div>
+            <span class="quick-play-cta">▶ CHƠI</span>
+          </button>
+
           ${renderGroup('bac', 'Hồi I · Miền Bắc', 'Làm quen · 4 nguyên liệu')}
           ${renderGroup('trung', 'Hồi II · Miền Trung', 'Đồ sai · Mưa & Gió')}
           ${renderGroup('nam', 'Hồi III · Miền Nam', 'Cột động · Đúng thứ tự')}
@@ -277,6 +319,13 @@ export class AppUI {
         </div>
       </div>
     `;
+
+    this.root.querySelector('#btn-quick-play')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      const firstTime = !this.saveMgr.getData().tutorialSeen;
+      this.saveMgr.markTutorialSeen();
+      this.launchLevel(nextPlayable.id, firstTime);
+    });
 
     this.root.querySelectorAll<HTMLButtonElement>('.level-row').forEach((btn) => {
       btn.addEventListener('click', () => {

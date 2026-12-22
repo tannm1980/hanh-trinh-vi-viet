@@ -222,44 +222,87 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private createBanner(titleText: string, subtitleText: string): Phaser.GameObjects.Container {
-    const c = this.add.container(GAME_WIDTH / 2, PLAYABLE_HEIGHT * 0.68);
+    const c = this.add.container(GAME_WIDTH / 2, PLAYABLE_HEIGHT * 0.62);
+
+    // Animated pulsing tap target + bouncing hand right in the open center so user immediately sees where to tap!
+    const ripple = this.add.circle(0, -108, 22, 0xffe07d, 0.32);
+    ripple.setStrokeStyle(3, 0xffe07d, 0.9);
+    this.tweens.add({
+      targets: ripple,
+      scaleX: 1.9,
+      scaleY: 1.9,
+      alpha: 0,
+      duration: 950,
+      repeat: -1,
+      ease: 'Cubic.easeOut'
+    });
+
+    const tapRing = this.add.circle(0, -108, 26, 0x261a12, 0.55);
+    tapRing.setStrokeStyle(2.5, 0xffe07d, 1);
+
+    const tapHand = this.add
+      .text(2, -106, '👆', {
+        fontSize: '30px',
+        fontFamily: 'Segoe UI Emoji, Apple Color Emoji, sans-serif'
+      })
+      .setOrigin(0.5);
+
+    this.tweens.add({
+      targets: tapHand,
+      y: -98,
+      scaleX: 0.92,
+      scaleY: 0.92,
+      duration: 460,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
+
+    // Clear high-contrast callout card
     const bg = this.add.graphics();
-    bg.fillStyle(0x261a12, 0.88);
-    bg.fillRoundedRect(-186, -60, 372, 120, 16);
-    bg.lineStyle(2, 0xf2c14e, 0.94);
-    bg.strokeRoundedRect(-186, -60, 372, 120, 16);
+    bg.fillStyle(0x261a12, 0.9);
+    bg.fillRoundedRect(-190, -52, 380, 126, 18);
+    bg.lineStyle(2.5, 0xf2c14e, 0.95);
+    bg.strokeRoundedRect(-190, -52, 380, 126, 18);
+
+    // Bright red-gold "button-like" badge inside canvas
+    const pill = this.add.graphics();
+    pill.fillStyle(0xc9352b, 1);
+    pill.fillRoundedRect(-156, -40, 312, 34, 17);
+    pill.lineStyle(1.5, 0xffe07d, 1);
+    pill.strokeRoundedRect(-156, -40, 312, 34, 17);
 
     const title = this.add
-      .text(0, -30, titleText, {
-        fontSize: '15px',
+      .text(0, -23, titleText, {
+        fontSize: '14px',
         fontStyle: 'bold',
-        color: '#ffe285',
+        color: '#fff8e1',
         fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
       })
       .setOrigin(0.5);
 
     const hint = this.add
-      .text(0, 14, subtitleText, {
+      .text(0, 26, subtitleText, {
         fontSize: '12px',
         color: '#fff6e3',
         align: 'center',
-        wordWrap: { width: 336 },
+        wordWrap: { width: 344 },
         lineSpacing: 4,
         fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
       })
       .setOrigin(0.5);
 
     this.tweens.add({
-      targets: title,
-      scaleX: 1.04,
-      scaleY: 1.04,
-      duration: 550,
+      targets: [pill, title],
+      scaleX: 1.03,
+      scaleY: 1.03,
+      duration: 600,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.easeInOut'
     });
 
-    c.add([bg, title, hint]);
+    c.add([ripple, tapRing, tapHand, bg, pill, title, hint]);
     return c;
   }
 

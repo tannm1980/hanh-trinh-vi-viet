@@ -284,6 +284,116 @@ kbd {
   box-shadow: 0 5px 14px rgba(158, 35, 27, 0.35);
 }
 
+.btn-play-hero {
+  background: linear-gradient(180deg, #e04638 0%, #a82018 100%);
+  color: #fffdf5;
+  border: 2.5px solid #ffe07d;
+  border-radius: 16px;
+  padding: 15px 18px;
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  box-shadow: 0 8px 24px rgba(181, 51, 42, 0.48), 0 0 0 0 rgba(247, 202, 79, 0.7);
+  animation: playPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes playPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 8px 24px rgba(181, 51, 42, 0.48), 0 0 0 0 rgba(247, 202, 79, 0.65);
+  }
+  50% {
+    transform: scale(1.025);
+    box-shadow: 0 10px 28px rgba(181, 51, 42, 0.62), 0 0 0 10px rgba(247, 202, 79, 0);
+  }
+}
+
+.prologue-mini-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  width: 100%;
+  margin: 10px 0 16px;
+}
+
+.mini-step-pill {
+  background: rgba(255, 252, 244, 0.9);
+  border: 1.5px solid rgba(196, 146, 59, 0.45);
+  border-radius: 12px;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.mini-step-pill span:first-child {
+  font-size: 20px;
+}
+
+.prologue-secondary-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.prologue-secondary-row .btn {
+  flex: 1;
+  font-size: 12.5px;
+  padding: 10px 10px;
+}
+
+.quick-play-card {
+  width: 100%;
+  border: 2px solid #ffe07d;
+  border-radius: 16px;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, #c9372c 0%, #991f18 100%);
+  color: #fff9eb;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  box-shadow: 0 8px 20px rgba(153, 31, 24, 0.35);
+  animation: playPulse 2.1s ease-in-out infinite;
+}
+
+.quick-play-cta {
+  background: #ffe07d;
+  color: #2b150a;
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 8px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.level-row.is-current {
+  border: 2px solid var(--lacquer);
+  background: #fff9e6;
+  box-shadow: 0 4px 14px rgba(181, 51, 42, 0.16);
+}
+
+.play-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--lacquer);
+  color: #fff8ea;
+  font-size: 11px;
+  font-weight: 800;
+}
+
 .btn-gold {
   background: linear-gradient(180deg, #e8b339 0%, #c48418 100%);
   color: #26160c;
