@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#b5332a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Hành Trình Vị Việt" />
+    <meta
+      name="description"
+      content="Cùng Bé Gạo bay dọc ba miền Bắc – Trung – Nam thu nhặt nguyên liệu, khám phá công thức và lịch sử 10 món ăn đặc sản Việt Nam."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:title" content="Hành Trình Vị Việt — Game Khám Phá Ẩm Thực Ba Miền" />
+    <meta
+      property="og:description"
+      content="Bay cùng Bé Gạo gom lại 10 trang Sổ Bếp gia truyền từ Phở Bò, Bún Bò Huế đến Bánh Xèo Miền Tây để mở Mâm Cơm Sum Họp!"
+    />
+    <meta property="og:image" content="./og-cover.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Hành Trình Vị Việt — Khám Phá Ẩm Thực Ba Miền" />
+    <meta
+      name="twitter:description"
+      content="Game một chạm dân gian Việt Nam: bay cùng Bé Gạo khám phá 10 món ăn, công thức và lịch sử ẩm thực ba miền."
+    />
+    <meta name="twitter:image" content="./og-cover.jpg" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./icon.svg" />
+    <link rel="manifest" href="./manifest.json" />
+    <title>Hành Trình Vị Việt — Khám Phá Ẩm Thực Ba Miền</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;1,600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="page-wrapper">
+      <aside class="desktop-side desktop-side-left">
+        <div class="side-scroll-card">
+          <p class="side-kicker">SỔ BẾP GIA TRUYỀN</p>
+          <h1>Hành Trình<br /><span>Vị Việt</span></h1>
+          <p class="side-desc">
+            Cùng <strong>Bé Gạo</strong> (hạt gạo nón lá cánh lá lúa) bay dọc dải đất chữ S, gom lại 10 trang công thức
+            thất lạc để thắp sáng <strong>Mâm Cơm Sum Họp</strong>.
+          </p>
+          <div class="side-keys">
+            <div><kbd>Click</kbd> / <kbd>Space</kbd> / <kbd>↑</kbd> Bay lên</div>
+            <div><kbd>Chạm</kbd> Chơi 1 tay trên điện thoại</div>
+          </div>
+        </div>
+      </aside>
+
+      <main id="game-shell">
+        <div id="phaser-root"></div>
+        <div id="ui-overlay"></div>
+        <div id="toast-layer" aria-live="polite"></div>
+      </main>
+
+      <aside class="desktop-side desktop-side-right">
+        <div class="side-scroll-card">
+          <p class="side-kicker">TIẾN ĐỘ BA MIỀN</p>
+          <ul class="side-legend">
+            <li><span class="dot dot-bac"></span><strong>Hồi I · Miền Bắc:</strong> Phở Bò, Bún Chả, Bánh Đa Cua</li>
+            <li><span class="dot dot-trung"></span><strong>Hồi II · Miền Trung:</strong> Bún Bò Huế, Mì Quảng, Cao Lầu</li>
+            <li><span class="dot dot-nam"></span><strong>Hồi III · Miền Nam:</strong> Cơm Tấm, Bánh Mì, Gỏi Cuốn, Bánh Xèo</li>
+          </ul>
+          <p class="side-tip">
+            Mẹo: Bật <em>Chế độ Thử nghiệm</em> trên Bản đồ để mở sẵn cả 10 màn, Sổ Bếp và Mâm Cơm Sum Họp.
+          </p>
+        </div>
+      </aside>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

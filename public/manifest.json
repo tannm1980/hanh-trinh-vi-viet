@@ -1,0 +1,18 @@
+{
+  "name": "Hành Trình Vị Việt",
+  "short_name": "Vị Việt",
+  "description": "Cùng Bé Gạo khám phá 10 món ăn đặc sản, công thức và lịch sử ẩm thực ba miền Việt Nam.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#2b1e16",
+  "theme_color": "#b5332a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
