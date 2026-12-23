@@ -5,6 +5,19 @@ export interface ChallengeInfo {
 
 const NAME_STORAGE_KEY = 'hanh_trinh_vi_viet_player_name';
 
+export function sanitizeDisplayName(raw: string): string {
+  return raw.replace(/[<>"'&]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24);
+}
+
+export function isDevModeUrl(): boolean {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('dev') === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function parseChallengeFromUrl(): ChallengeInfo | null {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -12,10 +25,10 @@ export function parseChallengeFromUrl(): ChallengeInfo | null {
     if (!rawScore) return null;
     const targetScore = Number.parseInt(rawScore, 10);
     if (!Number.isFinite(targetScore) || targetScore <= 0 || targetScore > 9999) return null;
-    const rawName = (params.get('from') ?? '').trim().slice(0, 24);
+    const cleanName = sanitizeDisplayName(params.get('from') ?? '');
     return {
       targetScore,
-      challengerName: rawName || 'Bạn bè'
+      challengerName: cleanName || 'Bạn bè'
     };
   } catch {
     return null;

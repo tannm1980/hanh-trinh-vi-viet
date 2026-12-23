@@ -117,4 +117,10 @@ export class SaveManager {
     }
     return false;
   }
+
+  resetProgress(): void {
+    const muted = this.data.muted;
+    this.data = { ...structuredClone(DEFAULT_SAVE), muted };
+    this.persist();
+  }
 }

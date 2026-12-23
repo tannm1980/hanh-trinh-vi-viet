@@ -64,6 +64,7 @@ export class PlayScene extends Phaser.Scene {
   private groundTile?: Phaser.GameObjects.Container;
   private readyBanner?: Phaser.GameObjects.Container;
   private practiceCue?: Phaser.GameObjects.Text;
+  private activeMaskGfx?: Phaser.GameObjects.Graphics;
 
   // Player state (Single iconic character: Bé Gạo)
   private player?: BeGaoActor;
@@ -166,6 +167,9 @@ export class PlayScene extends Phaser.Scene {
 
     this.practiceCue?.destroy();
     this.practiceCue = undefined;
+
+    this.activeMaskGfx?.destroy();
+    this.activeMaskGfx = undefined;
 
     this.backdropRoot = undefined;
     this.farLayer = undefined;
@@ -1236,9 +1240,11 @@ export class PlayScene extends Phaser.Scene {
       let dishVisual: Phaser.GameObjects.GameObject;
       if (this.textures.exists(dishKey)) {
         const img = this.add.image(cx, cy, dishKey).setDisplaySize(134, 134).setScale(0.1);
+        this.activeMaskGfx?.destroy();
         const maskGfx = this.make.graphics({});
         maskGfx.fillStyle(0xffffff);
         maskGfx.fillCircle(cx, cy, 67);
+        this.activeMaskGfx = maskGfx;
         img.setMask(maskGfx.createGeometryMask());
         const ring = this.add.circle(cx, cy, 69, 0x000000, 0).setStrokeStyle(5, 0xf2c14e, 1).setScale(0.1);
         celebLayer.add([img, ring]);

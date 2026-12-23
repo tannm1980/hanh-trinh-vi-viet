@@ -9,7 +9,7 @@ export function drawSkyAndBackdrop(
   const { palette, regionGroup } = level;
 
   // Vertical gradient sky drawn in bands
-  const sky = scene.add.graphics();
+  const sky = scene.add.graphics().setDepth(0);
   const steps = 28;
   const topColor = Phaser.Display.Color.IntegerToColor(palette.skyTop);
   const botColor = Phaser.Display.Color.IntegerToColor(palette.skyBottom);
@@ -33,7 +33,7 @@ export function drawSkyAndBackdrop(
   sky.fillCircle(orbX, orbY, 22);
 
   // Far parallax layer (width = GAME_WIDTH * 2 for seamless loop)
-  const farLayer = scene.add.container(0, 0);
+  const farLayer = scene.add.container(0, 0).setDepth(1);
   const farG = scene.add.graphics();
   farG.fillStyle(palette.farBg, 0.65);
 
@@ -75,7 +75,7 @@ export function drawSkyAndBackdrop(
   farLayer.add(farG);
 
   // Mid parallax layer (architectural roofs / trees)
-  const midLayer = scene.add.container(0, 0);
+  const midLayer = scene.add.container(0, 0).setDepth(2);
   const midG = scene.add.graphics();
   midG.fillStyle(palette.midBg, 0.85);
   for (let rep = 0; rep < 2; rep++) {

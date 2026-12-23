@@ -5,6 +5,7 @@ import type { SoundManager } from '../game/systems/SoundManager';
 import {
   type ChallengeInfo,
   getSavedPlayerName,
+  isDevModeUrl,
   parseChallengeFromUrl,
   savePlayerName,
   shareOrCopyChallenge
@@ -12,6 +13,15 @@ import {
 import type { SaveManager } from '../state/SaveManager';
 import type { HudSnapshot, LevelConfig } from '../types';
 import { exportDishPostcard, exportEndlessPostcard } from './PostcardExporter';
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 function beGaoSvg(animateWing = true, showScarf = false): string {
   const scarfMarkup = showScarf
@@ -53,6 +63,7 @@ export class AppUI {
   private activeHud: HudSnapshot | null = null;
   private isInGame = false;
   private incomingChallenge: ChallengeInfo | null = null;
+  private devModeEnabled = false;
 
   constructor(root: HTMLElement, toastRoot: HTMLElement, bridge: GameBridge, saveMgr: SaveManager, soundMgr: SoundManager) {
     this.root = root;
@@ -61,6 +72,11 @@ export class AppUI {
     this.saveMgr = saveMgr;
     this.soundMgr = soundMgr;
     this.incomingChallenge = parseChallengeFromUrl();
+    this.devModeEnabled = isDevModeUrl();
+    // Ensure public v1.0 users aren't accidentally stuck in leftover testUnlockAll unless ?dev=1 is present
+    if (!this.devModeEnabled && this.saveMgr.getData().testUnlockAll) {
+      this.saveMgr.toggleTestUnlockAll();
+    }
   }
 
   init(): void {
@@ -109,10 +125,11 @@ export class AppUI {
     const nextRank = getNextChefRank(score);
     const needMore = nextRank ? nextRank.minScore - score : 0;
 
+    const safeChallenger = this.incomingChallenge ? escapeHtml(this.incomingChallenge.challengerName) : '';
     const challengeBanner = this.incomingChallenge
       ? challengeBeaten
-        ? `<div class="challenge-result-win">🏆 Bạn đã ĐÁNH BẠI kỷ lục ${this.incomingChallenge.targetScore}đ của ${this.incomingChallenge.challengerName}!</div>`
-        : `<div class="challenge-result-try">⚔️ Còn thiếu ${Math.max(1, this.incomingChallenge.targetScore + 1 - score)}đ để thắng ${this.incomingChallenge.challengerName} (${this.incomingChallenge.targetScore}đ)!</div>`
+        ? `<div class="challenge-result-win">🏆 Bạn đã ĐÁNH BẠI kỷ lục ${this.incomingChallenge.targetScore}đ của ${safeChallenger}!</div>`
+        : `<div class="challenge-result-try">⚔️ Còn thiếu ${Math.max(1, this.incomingChallenge.targetScore + 1 - score)}đ để thắng ${safeChallenger} (${this.incomingChallenge.targetScore}đ)!</div>`
       : '';
 
     this.root.innerHTML = `
@@ -221,7 +238,7 @@ export class AppUI {
         <div class="challenge-invite-box">
           <div style="font-size:11px;font-weight:800;letter-spacing:0.8px;color:#ffe285;">⚔️ LỜI THÁCH ĐẤU TỪ BẠN BÈ</div>
           <div style="font-size:14.5px;font-weight:800;margin:3px 0 8px;">
-            ${ch.challengerName} thách bạn vượt ${ch.targetScore} điểm ở Bếp Vô Tận!
+            ${escapeHtml(ch.challengerName)} thách bạn vượt ${ch.targetScore} điểm ở Bếp Vô Tận!
           </div>
           <button class="btn btn-gold" id="btn-accept-challenge" style="width:100%;font-size:14px;padding:11px;">
             ⚔️ NHẬN THÁCH ĐẤU NGAY (${ch.targetScore}đ)
@@ -377,9 +394,13 @@ export class AppUI {
             <button class="btn btn-sm" id="btn-cookbook">📖 Sổ Bếp</button>
             <button class="btn btn-sm" id="btn-tutorial">❓ Hướng dẫn</button>
             <button class="btn btn-sm" id="btn-mute">${save.muted ? '🔇 Tắt' : '🔊 Tiếng'}</button>
-            <button class="btn btn-sm ${save.testUnlockAll ? 'active-toggle' : ''}" id="btn-test-mode">
-              🧪 ${save.testUnlockAll ? 'Test: BẬT' : 'Thử nghiệm'}
-            </button>
+            ${
+              this.devModeEnabled
+                ? `<button class="btn btn-sm ${save.testUnlockAll ? 'active-toggle' : ''}" id="btn-test-mode">
+                    🧪 ${save.testUnlockAll ? 'Dev: BẬT' : 'Dev Unlock'}
+                  </button>`
+                : ''
+            }
           </div>
         </header>
 
@@ -429,20 +450,28 @@ export class AppUI {
               ${
                 allDone
                   ? 'Cuốn Sổ Bếp đã trọn vẹn! Hãy mở Mâm Cơm Sum Họp cùng Bà hoặc thử sức ở Bếp Vô Tận.'
-                  : `Gom đủ 10 trang Sổ Bếp (${completed.length}/10) để mở khóa Mâm Cơm Sum Họp & Chế độ Bếp Vô Tận.`
+                  : `Gom đủ 10 trang Sổ Bếp (${completed.length}/10) để mở khóa Mâm Cơm Sum Họp.`
               }
             </p>
             <div class="finale-btn-row">
               <button class="btn btn-gold" id="btn-finale" ${allDone ? '' : 'disabled style="opacity:0.5;cursor:not-allowed;"'}>
                 ✨ Mở Mâm Cơm
               </button>
-              <button class="btn btn-secondary" id="btn-endless" style="background:rgba(255,255,255,0.2);color:#fff;border-color:rgba(255,255,255,0.4);" ${
-                allDone ? '' : 'disabled'
-              }>
+              <button class="btn btn-secondary" id="btn-endless" style="background:rgba(255,255,255,0.2);color:#fff;border-color:rgba(255,255,255,0.4);${
+                endlessUnlocked ? '' : 'opacity:0.5;cursor:not-allowed;'
+              }" ${endlessUnlocked ? '' : 'disabled'}>
                 ♾️ Bếp Vô Tận
               </button>
             </div>
           </section>
+
+          <footer style="text-align:center;padding:4px 0 8px;font-size:11px;color:var(--ink-soft);">
+            <span>Hành Trình Vị Việt v1.0</span>
+            <span> · </span>
+            <button id="btn-reset-save" style="background:none;border:none;color:var(--lacquer);font-weight:700;font-size:11px;cursor:pointer;text-decoration:underline;padding:0;">
+              Đặt lại tiến trình
+            </button>
+          </footer>
         </div>
       </div>
     `;
@@ -513,6 +542,15 @@ export class AppUI {
       if (!endlessUnlocked) return;
       this.soundMgr.playClick();
       this.launchEndless();
+    });
+
+    this.root.querySelector('#btn-reset-save')?.addEventListener('click', () => {
+      if (window.confirm('Bạn có chắc muốn xóa toàn bộ tiến trình Sổ Bếp và kỷ lục để chơi lại từ đầu?')) {
+        this.soundMgr.playClick();
+        this.saveMgr.resetProgress();
+        this.showToast('Đã đặt lại tiến trình!', 'info');
+        this.renderPrologue();
+      }
     });
   }
 
@@ -705,8 +743,8 @@ export class AppUI {
           ${
             hud.challengeTarget
               ? hud.challengeBeaten
-                ? `<span class="ing-chip done">🏆 Thắng ${hud.challengeName}!</span>`
-                : `<span class="ing-chip" style="border-color:#ff9478;">🎯 Vượt ${hud.challengeTarget}đ (${hud.challengeName})</span>`
+                ? `<span class="ing-chip done">🏆 Thắng ${escapeHtml(hud.challengeName ?? 'Bạn bè')}!</span>`
+                : `<span class="ing-chip" style="border-color:#ff9478;">🎯 Vượt ${hud.challengeTarget}đ (${escapeHtml(hud.challengeName ?? 'Bạn bè')})</span>`
               : endlessNext
                 ? `<span class="ing-chip">Còn ${endlessNext.minScore - hud.endlessScore}đ → ${endlessNext.icon} Tầng ${endlessNext.tier}</span>`
                 : `<span class="ing-chip done">👑 Vua Bếp Đất Việt</span>`
