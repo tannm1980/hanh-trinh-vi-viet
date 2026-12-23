@@ -333,7 +333,9 @@ export class AppUI {
 
           return `
             <button class="level-row ${unlocked ? '' : 'locked'} ${isCurrent ? 'is-current' : ''}" data-level-id="${lvl.id}">
-              <div class="level-badge">${lvl.dishEmoji}</div>
+              <div class="level-badge level-badge-img">
+                <img src="${lvl.dishImage}" alt="${lvl.dishName}" class="dish-img-cover" loading="lazy" />
+              </div>
               <div class="level-meta">
                 <div class="level-name">Màn ${lvl.id}: ${lvl.dishName}</div>
                 <div class="level-sub">${lvl.region} · ${lvl.subtitle}</div>
@@ -384,7 +386,9 @@ export class AppUI {
         <div class="map-scroll">
           <button class="quick-play-card" id="btn-quick-play">
             <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-              <div style="font-size:28px;flex-shrink:0;">${nextPlayable.dishEmoji}</div>
+              <div class="quick-play-thumb">
+                <img src="${nextPlayable.dishImage}" alt="${nextPlayable.dishName}" class="dish-img-cover" />
+              </div>
               <div style="min-width:0;">
                 <div style="font-size:10.5px;font-weight:800;letter-spacing:0.8px;color:#ffe285;">BẤM ĐỂ CHƠI NGAY</div>
                 <div style="font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
@@ -614,8 +618,10 @@ export class AppUI {
               <button class="btn btn-secondary btn-sm" id="intro-skip">Bỏ qua →</button>
             </div>
 
-            <div class="recipe-hero">
-              <div class="recipe-emoji-frame">${level.dishEmoji}</div>
+            <div class="recipe-hero recipe-hero-illustrated">
+              <div class="recipe-art-portrait">
+                <img src="${level.dishImage}" alt="${level.dishName}" class="dish-img-cover" />
+              </div>
               <div>
                 <h2 class="folk-title" style="font-size:22px;">${level.dishName}</h2>
                 <div style="font-size:12px;color:var(--ink-soft);margin-top:2px;">${level.subtitle}</div>
@@ -877,12 +883,14 @@ export class AppUI {
           <div class="modal-scroll-body">
             ${headerBanner}
 
-            <div class="recipe-hero">
-              <div class="recipe-emoji-frame">${level.dishEmoji}</div>
-              <div>
+            <div class="recipe-dish-showcase">
+              <div class="recipe-showcase-frame">
+                <img src="${level.dishImage}" alt="${level.dishName}" class="dish-img-cover" />
+              </div>
+              <div style="text-align:center;margin-top:8px;">
                 <span class="side-kicker" style="margin:0;">${level.regionLabel} · ${level.region}</span>
-                <h2 class="folk-title" style="font-size:22px;">${level.dishName}</h2>
-                <div style="font-size:11.5px;color:var(--ink-soft);margin-top:2px;">${level.subtitle}</div>
+                <h2 class="folk-title" style="font-size:24px;margin-top:2px;">${level.dishName}</h2>
+                <div style="font-size:12px;color:var(--ink-soft);margin-top:2px;">${level.subtitle}</div>
               </div>
             </div>
 
@@ -982,7 +990,11 @@ export class AppUI {
       const stars = this.saveMgr.getLevelProgress(lvl.id)?.stars ?? 0;
       return `
         <button class="cookbook-tile ${unlocked ? '' : 'locked'}" data-book-id="${lvl.id}">
-          <div style="font-size:32px;">${unlocked ? lvl.dishEmoji : '📜'}</div>
+          ${
+            unlocked
+              ? `<div class="cookbook-art-thumb"><img src="${lvl.dishImage}" alt="${lvl.dishName}" class="dish-img-cover" loading="lazy" /></div>`
+              : `<div class="cookbook-art-thumb cookbook-locked-thumb">📜</div>`
+          }
           <div style="font-size:13px;font-weight:800;color:var(--ink);">${unlocked ? lvl.dishName : `Trang #${lvl.id}`}</div>
           <div style="font-size:11px;color:var(--ink-soft);">${unlocked ? lvl.region : 'Chưa tìm thấy'}</div>
           <div style="font-size:11px;margin-top:2px;">${unlocked ? '⭐'.repeat(Math.max(stars, save.testUnlockAll ? 1 : 0)) : '🔒'}</div>
@@ -1030,7 +1042,7 @@ export class AppUI {
     const feastButtons = LEVELS.map(
       (lvl) => `
         <button class="feast-dish-btn" data-feast-id="${lvl.id}" title="${lvl.dishName}">
-          <span>${lvl.dishEmoji}</span>
+          <div class="feast-dish-thumb"><img src="${lvl.dishImage}" alt="${lvl.dishName}" class="dish-img-cover" loading="lazy" /></div>
           <span>${lvl.dishName}</span>
         </button>
       `

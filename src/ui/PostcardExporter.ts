@@ -131,8 +131,19 @@ async function shareOrDownloadCanvas(canvas: HTMLCanvasElement, fileName: string
   return 'downloaded';
 }
 
-/** Exports a crisp 1080x1080 Vietnamese folk-art Dish Postcard PNG */
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+/** Exports a crisp 1080x1080 Vietnamese folk-art Dish Postcard PNG featuring the authentic dish illustration */
 export async function exportDishPostcard(level: LevelConfig, stars: number): Promise<'shared' | 'downloaded'> {
+  const dishImg = await loadImage(level.dishImage);
   const W = 1080;
   const H = 1080;
   const canvas = document.createElement('canvas');
@@ -159,52 +170,61 @@ export async function exportDishPostcard(level: LevelConfig, stars: number): Pro
   ctx.fillStyle = '#9e231b';
   ctx.font = '800 28px "Be Vietnam Pro", "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('BƯU THIẾP SỔ BẾP · HÀNH TRÌNH VỊ VIỆT', W / 2, 112);
+  ctx.fillText('BƯU THIẾP SỔ BẾP · HÀNH TRÌNH VỊ VIỆT', W / 2, 104);
 
-  // Decorative divider
   ctx.strokeStyle = '#d9a441';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(200, 134);
-  ctx.lineTo(W - 200, 134);
+  ctx.moveTo(200, 126);
+  ctx.lineTo(W - 200, 126);
   ctx.stroke();
 
-  // Dish emblem circle + Bé Gạo mascot side-by-side
+  // Centered authentic painted Vietnamese Dish medallion (character-agnostic!)
+  const cx = W / 2;
+  const cy = 296;
+  const r = 148;
   ctx.save();
-  ctx.fillStyle = '#fffaf0';
   ctx.beginPath();
-  ctx.arc(W / 2 - 120, 295, 118, 0, Math.PI * 2);
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.fillStyle = '#fdf6e3';
   ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#d49b26';
-  ctx.stroke();
-  ctx.font = '112px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(level.dishEmoji, W / 2 - 120, 302);
+  ctx.clip();
+  if (dishImg) {
+    ctx.drawImage(dishImg, cx - r, cy - r, r * 2, r * 2);
+  } else {
+    ctx.font = '120px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(level.dishEmoji, cx, cy + 6);
+  }
   ctx.restore();
 
-  drawBeGaoMiniature(ctx, W / 2 + 160, 315, 1.38);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#d49b26';
+  ctx.stroke();
 
   // Dish Name & Region
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#9e231b';
-  ctx.font = '800 62px "Playfair Display", Georgia, serif';
-  ctx.fillText(level.dishName, W / 2, 488);
+  ctx.font = '800 60px "Playfair Display", Georgia, serif';
+  ctx.fillText(level.dishName, W / 2, 514);
 
   ctx.fillStyle = '#5c4637';
-  ctx.font = '700 28px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  ctx.fillText(`${level.regionLabel} · ${level.region}`, W / 2, 534);
+  ctx.font = '700 27px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.fillText(`${level.regionLabel} · ${level.region}`, W / 2, 558);
 
   // Stars earned
   const starStr = '⭐'.repeat(Math.max(1, stars)) + '☆'.repeat(Math.max(0, 3 - Math.max(1, stars)));
-  ctx.font = '44px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
-  ctx.fillText(starStr, W / 2, 594);
+  ctx.font = '40px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+  ctx.fillText(starStr, W / 2, 610);
 
   // Fun fact / History card
-  drawRoundedRect(ctx, 88, 628, W - 176, 255, 22);
-  ctx.fillStyle = 'rgba(255, 252, 245, 0.88)';
+  drawRoundedRect(ctx, 88, 638, W - 176, 245, 22);
+  ctx.fillStyle = 'rgba(255, 252, 245, 0.9)';
   ctx.fill();
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = 'rgba(196, 146, 59, 0.55)';
@@ -213,23 +233,23 @@ export async function exportDishPostcard(level: LevelConfig, stars: number): Pro
   ctx.textAlign = 'left';
   ctx.fillStyle = '#9e231b';
   ctx.font = '800 24px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  ctx.fillText('💡 ĐIỀU THÚ VỊ VỀ MÓN ĂN', 124, 676);
+  ctx.fillText('💡 ĐIỀU THÚ VỊ VỀ MÓN ĂN', 124, 684);
 
   ctx.fillStyle = '#2b1e16';
-  ctx.font = '500 26px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  wrapText(ctx, level.recipe.funFact, 124, 720, W - 248, 38, 4);
+  ctx.font = '500 25px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  wrapText(ctx, level.recipe.funFact, 124, 728, W - 248, 36, 4);
 
   // Ingredients strip
   ctx.textAlign = 'center';
   ctx.fillStyle = '#5c4637';
-  ctx.font = '700 23px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.font = '700 22px "Be Vietnam Pro", "Segoe UI", sans-serif';
   const ingText = level.ingredients.map((i) => `${i.emoji} ${i.shortName}`).join('   ·   ');
   ctx.fillText(ingText, W / 2, 938);
 
   // Footer
   ctx.fillStyle = '#8a5f1e';
   ctx.font = '700 22px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  ctx.fillText('Bé Gạo đã sưu tầm trọn vẹn trang Sổ Bếp này · Bạn đã thử chưa?', W / 2, 998);
+  ctx.fillText('Khám phá tinh hoa ẩm thực ba miền · Hành Trình Vị Việt', W / 2, 998);
 
   const safeSlug = level.dishName
     .normalize('NFD')
@@ -240,7 +260,7 @@ export async function exportDishPostcard(level: LevelConfig, stars: number): Pro
     canvas,
     `HanhTrinhViViet_${safeSlug}.png`,
     `Bưu thiếp ${level.dishName} — Hành Trình Vị Việt`,
-    `Mình vừa cùng Bé Gạo mở khóa món ${level.dishName} (${level.region}) trong Hành Trình Vị Việt!`
+    `Mình vừa mở khóa món ${level.dishName} (${level.region}) trong Hành Trình Vị Việt!`
   );
 }
 

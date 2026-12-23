@@ -77,6 +77,7 @@ export interface LevelConfig {
   regionLabel: string;
   region: string;
   dishEmoji: string;
+  dishImage: string;
   gapHeight: number;
   scrollSpeed: number;
   columnSpacing: number;

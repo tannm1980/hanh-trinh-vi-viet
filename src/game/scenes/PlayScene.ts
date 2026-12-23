@@ -113,6 +113,12 @@ export class PlayScene extends Phaser.Scene {
     this.soundMgr = data.soundMgr;
   }
 
+  preload(): void {
+    for (const lvl of LEVELS) {
+      this.load.image(`dish_${lvl.id}`, lvl.dishImage);
+    }
+  }
+
   create(): void {
     this.bridge.registerSceneHandlers({
       startLevel: (levelId, isFirstRun) => this.setupRun(getLevelById(levelId), false, isFirstRun, null),
@@ -1226,16 +1232,41 @@ export class PlayScene extends Phaser.Scene {
 
       this.spawnBreezePuff(cx, cy, 0xffe066, 22);
 
-      const dishIcon = this.add
-        .text(cx, cy, this.currentLevel.dishEmoji, {
-          fontSize: '64px',
-          fontFamily: 'Segoe UI Emoji, Apple Color Emoji, sans-serif'
-        })
-        .setOrigin(0.5)
-        .setScale(0.1);
+      const dishKey = `dish_${this.currentLevel.id}`;
+      let dishVisual: Phaser.GameObjects.GameObject;
+      if (this.textures.exists(dishKey)) {
+        const img = this.add.image(cx, cy, dishKey).setDisplaySize(134, 134).setScale(0.1);
+        const maskGfx = this.make.graphics({});
+        maskGfx.fillStyle(0xffffff);
+        maskGfx.fillCircle(cx, cy, 67);
+        img.setMask(maskGfx.createGeometryMask());
+        const ring = this.add.circle(cx, cy, 69, 0x000000, 0).setStrokeStyle(5, 0xf2c14e, 1).setScale(0.1);
+        celebLayer.add([img, ring]);
+        this.tweens.add({ targets: ring, scaleX: 1, scaleY: 1, duration: 420, ease: 'Back.easeOut' });
+        this.tweens.add({
+          targets: img,
+          scaleX: 134 / img.width,
+          scaleY: 134 / img.height,
+          duration: 420,
+          ease: 'Back.easeOut'
+        });
+        dishVisual = img;
+      } else {
+        const icon = this.add
+          .text(cx, cy, this.currentLevel.dishEmoji, {
+            fontSize: '64px',
+            fontFamily: 'Segoe UI Emoji, Apple Color Emoji, sans-serif'
+          })
+          .setOrigin(0.5)
+          .setScale(0.1);
+        celebLayer.add(icon);
+        this.tweens.add({ targets: icon, scaleX: 1, scaleY: 1, duration: 420, ease: 'Back.easeOut' });
+        dishVisual = icon;
+      }
+      void dishVisual;
 
       const doneTag = this.add
-        .text(cx, cy - 92, '✨ ĐÃ NẤU XONG MÓN NGON! ✨', {
+        .text(cx, cy - 98, '✨ ĐÃ NẤU XONG MÓN NGON! ✨', {
           fontSize: '14px',
           fontStyle: 'bold',
           color: '#ffe285',
@@ -1247,7 +1278,7 @@ export class PlayScene extends Phaser.Scene {
         .setAlpha(0);
 
       const dishTitle = this.add
-        .text(cx, cy + 92, this.currentLevel.dishName, {
+        .text(cx, cy + 98, this.currentLevel.dishName, {
           fontSize: '28px',
           fontStyle: 'bold',
           color: '#fff8e6',
@@ -1260,7 +1291,7 @@ export class PlayScene extends Phaser.Scene {
         .setAlpha(0);
 
       const skipHint = this.add
-        .text(cx, cy + 134, '(Chạm để mở Thẻ Món Ăn ngay)', {
+        .text(cx, cy + 138, '(Chạm để mở Thẻ Món Ăn ngay)', {
           fontSize: '11px',
           color: '#f5e4bc',
           fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
@@ -1268,10 +1299,9 @@ export class PlayScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setAlpha(0);
 
-      celebLayer.add([dishIcon, doneTag, dishTitle, skipHint]);
+      celebLayer.add([doneTag, dishTitle, skipHint]);
 
-      this.tweens.add({ targets: dishIcon, scaleX: 1, scaleY: 1, duration: 420, ease: 'Back.easeOut' });
-      this.tweens.add({ targets: doneTag, alpha: 1, y: cy - 98, duration: 380, ease: 'Quad.easeOut' });
+      this.tweens.add({ targets: doneTag, alpha: 1, y: cy - 104, duration: 380, ease: 'Quad.easeOut' });
       this.tweens.add({ targets: dishTitle, alpha: 1, scaleX: 1, scaleY: 1, duration: 420, ease: 'Back.easeOut' });
       this.tweens.add({ targets: skipHint, alpha: 0.85, delay: 300, duration: 280 });
     });
