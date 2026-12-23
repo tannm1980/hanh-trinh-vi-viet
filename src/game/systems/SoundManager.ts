@@ -95,6 +95,51 @@ export class SoundManager {
     });
   }
 
+  /** Warm pan-sizzle sound (filtered white noise) + celebratory chime for the dish-cooking animation */
+  playCookingSizzle(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const duration = 0.72;
+    const bufferSize = Math.floor(ctx.sampleRate * duration);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * 0.6;
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(3200, ctx.currentTime);
+    filter.Q.setValueAtTime(1.1, ctx.currentTime);
+
+    const gain = ctx.createGain();
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + duration + 0.05);
+
+    // Rising pentatonic "dish served!" fanfare right after sizzle peaks
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+      this.playTone(f, 0.32, 'triangle', 0.12, 0.55 + idx * 0.09);
+    });
+  }
+
+  playRankUp(): void {
+    [659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+      this.playTone(f, 0.28, 'sine', 0.12, idx * 0.065);
+    });
+  }
+
   playClick(): void {
     this.playTone(620, 0.06, 'sine', 0.07, 0, 760);
   }

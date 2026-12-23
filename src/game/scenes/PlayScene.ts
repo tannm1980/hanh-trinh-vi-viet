@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { getLevelById, LEVELS } from '../../data/levels';
+import { getChefRank } from '../../data/ranks';
 import type { DecoyItem, IngredientItem, LevelConfig } from '../../types';
 import { GAME_WIDTH, PHYSICS, PLAYABLE_HEIGHT, PLAYER_X } from '../config';
 import type { GameBridge } from '../GameBridge';
@@ -81,6 +82,7 @@ export class PlayScene extends Phaser.Scene {
   private recipeSpawned = false;
   private mistakes = 0;
   private endlessScore = 0;
+  private lastEndlessRankMin = 0;
 
   // Weather wind cycle
   private elapsedTime = 0;
@@ -180,6 +182,7 @@ export class PlayScene extends Phaser.Scene {
     this.recipeSpawned = false;
     this.mistakes = 0;
     this.endlessScore = 0;
+    this.lastEndlessRankMin = 0;
 
     // Generous runway so the first pillar never rushes the player right after tapping!
     // First pillar spawns only when distanceSinceLastSpawn reaches columnSpacing (~295px)
@@ -528,8 +531,7 @@ export class PlayScene extends Phaser.Scene {
       if (!o.passed && o.x + obsWidth / 2 < PLAYER_X) {
         o.passed = true;
         if (this.isEndless) {
-          this.endlessScore += 1;
-          this.emitHudState();
+          this.addEndlessPoints(1);
         }
       }
 
@@ -809,12 +811,7 @@ export class PlayScene extends Phaser.Scene {
 
     if (token.kind === 'recipe') {
       this.mode = 'won';
-      this.player?.playCollectPulse();
-      this.soundMgr.playVictory();
-      this.spawnBreezePuff(token.x, token.y, 0xffe066, 20);
-      this.time.delayedCall(450, () => {
-        this.bridge.emitLevelComplete(this.currentLevel.id, this.mistakes);
-      });
+      this.playDishCookingCelebration();
       return;
     }
 
@@ -838,12 +835,11 @@ export class PlayScene extends Phaser.Scene {
 
     if (token.kind === 'ingredient' && token.ingredient) {
       if (this.isEndless) {
-        this.endlessScore += 3;
         this.player?.playCollectPulse();
         this.soundMgr.playCollect(this.endlessScore);
         this.spawnBreezePuff(token.x, token.y, 0xffd24c, 8);
         this.bridge.emitToast(`+3 điểm (${token.ingredient.shortName})`, 'good');
-        this.emitHudState();
+        this.addEndlessPoints(3);
         return;
       }
 
@@ -940,6 +936,139 @@ export class PlayScene extends Phaser.Scene {
         onComplete: () => p.destroy()
       });
     }
+  }
+
+  private addEndlessPoints(points: number): void {
+    this.endlessScore += points;
+    const rank = getChefRank(this.endlessScore);
+    if (rank.minScore > this.lastEndlessRankMin) {
+      this.lastEndlessRankMin = rank.minScore;
+      this.soundMgr.playRankUp();
+      this.spawnBreezePuff(PLAYER_X, this.playerY, 0xffe066, 16);
+      this.bridge.emitToast(`${rank.icon} Đạt danh hiệu: ${rank.title}!`, 'good');
+    }
+    this.emitHudState();
+  }
+
+  /** 2-second sensory celebration: ingredients swirl into the pot with sizzle & steam, revealing the finished dish! */
+  private playDishCookingCelebration(): void {
+    this.player?.playCollectPulse();
+    this.soundMgr.playCookingSizzle();
+
+    const cx = GAME_WIDTH / 2;
+    const cy = PLAYABLE_HEIGHT * 0.46;
+    const celebLayer = this.add.container(0, 0).setDepth(60);
+
+    // Warm hearth dim overlay
+    const dim = this.add.rectangle(cx, PLAYABLE_HEIGHT / 2 + 38, GAME_WIDTH, PLAYABLE_HEIGHT + 90, 0x24130a, 0);
+    celebLayer.add(dim);
+    this.tweens.add({ targets: dim, alpha: 0.72, duration: 280 });
+
+    // Glowing hearth halo & ceramic bowl/pot base
+    const halo = this.add.circle(cx, cy, 78, 0xffc84d, 0.25).setScale(0.3);
+    const pot = this.add.circle(cx, cy, 56, 0xfff8e6, 0.96).setScale(0.2);
+    pot.setStrokeStyle(5, 0xd99b26, 1);
+    celebLayer.add([halo, pot]);
+
+    this.tweens.add({ targets: halo, scaleX: 1.35, scaleY: 1.35, duration: 680, ease: 'Sine.easeOut' });
+    this.tweens.add({ targets: pot, scaleX: 1, scaleY: 1, duration: 360, ease: 'Back.easeOut' });
+
+    // Swirl all collected ingredients into the center pot
+    const ings = this.currentLevel.ingredients;
+    ings.forEach((ing, idx) => {
+      const startAngle = (idx / ings.length) * Math.PI * 2 - Math.PI / 2;
+      const sx = cx + Math.cos(startAngle) * 145;
+      const sy = cy + Math.sin(startAngle) * 145;
+
+      const orb = this.add.container(sx, sy);
+      const circle = this.add.circle(0, 0, 22, 0xfdf5e2, 0.98);
+      circle.setStrokeStyle(3, 0xf2c14e, 1);
+      const icon = this.add
+        .text(0, 0, ing.emoji, { fontSize: '22px', fontFamily: 'Segoe UI Emoji, Apple Color Emoji, sans-serif' })
+        .setOrigin(0.5);
+      orb.add([circle, icon]);
+      celebLayer.add(orb);
+
+      this.tweens.add({
+        targets: orb,
+        x: cx,
+        y: cy,
+        scaleX: 0.25,
+        scaleY: 0.25,
+        angle: 180,
+        duration: 620,
+        delay: idx * 55,
+        ease: 'Cubic.easeIn',
+        onComplete: () => orb.destroy()
+      });
+    });
+
+    // At 680ms: steam rises + finished dish pops out with golden confetti!
+    this.time.delayedCall(680, () => {
+      // Rising steam puffs
+      for (let s = 0; s < 10; s++) {
+        const puff = this.add.circle(cx + Phaser.Math.Between(-36, 36), cy - 10, Phaser.Math.Between(8, 16), 0xfff8eb, 0.55);
+        celebLayer.add(puff);
+        this.tweens.add({
+          targets: puff,
+          y: cy - Phaser.Math.Between(95, 165),
+          x: puff.x + Phaser.Math.Between(-24, 24),
+          scaleX: 1.9,
+          scaleY: 1.9,
+          alpha: 0,
+          duration: Phaser.Math.Between(650, 950),
+          ease: 'Sine.easeOut',
+          onComplete: () => puff.destroy()
+        });
+      }
+
+      // Golden sparkles burst
+      this.spawnBreezePuff(cx, cy, 0xffe066, 22);
+
+      const dishIcon = this.add
+        .text(cx, cy, this.currentLevel.dishEmoji, {
+          fontSize: '64px',
+          fontFamily: 'Segoe UI Emoji, Apple Color Emoji, sans-serif'
+        })
+        .setOrigin(0.5)
+        .setScale(0.1);
+
+      const doneTag = this.add
+        .text(cx, cy - 92, '✨ ĐÃ NẤU XONG MÓN NGON! ✨', {
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: '#ffe285',
+          stroke: '#3b160c',
+          strokeThickness: 4,
+          fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+        })
+        .setOrigin(0.5)
+        .setAlpha(0);
+
+      const dishTitle = this.add
+        .text(cx, cy + 92, this.currentLevel.dishName, {
+          fontSize: '28px',
+          fontStyle: 'bold',
+          color: '#fff8e6',
+          stroke: '#5e1a12',
+          strokeThickness: 6,
+          fontFamily: 'Playfair Display, Georgia, serif'
+        })
+        .setOrigin(0.5)
+        .setScale(0.6)
+        .setAlpha(0);
+
+      celebLayer.add([dishIcon, doneTag, dishTitle]);
+
+      this.tweens.add({ targets: dishIcon, scaleX: 1, scaleY: 1, duration: 420, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: doneTag, alpha: 1, y: cy - 98, duration: 380, ease: 'Quad.easeOut' });
+      this.tweens.add({ targets: dishTitle, alpha: 1, scaleX: 1, scaleY: 1, duration: 420, ease: 'Back.easeOut' });
+    });
+
+    // At 2050ms: open the Dish Postcard modal!
+    this.time.delayedCall(2050, () => {
+      this.bridge.emitLevelComplete(this.currentLevel.id, this.mistakes);
+    });
   }
 
   private emitHudState(): void {

@@ -1,8 +1,10 @@
 import { getLevelById, LEVELS } from '../data/levels';
+import { getChefRank, getNextChefRank } from '../data/ranks';
 import type { GameBridge, ToastKind } from '../game/GameBridge';
 import type { SoundManager } from '../game/systems/SoundManager';
 import type { SaveManager } from '../state/SaveManager';
 import type { HudSnapshot, LevelConfig } from '../types';
+import { exportDishPostcard, exportEndlessPostcard } from './PostcardExporter';
 
 function beGaoSvg(animateWing = true, showScarf = false): string {
   const scarfMarkup = showScarf
@@ -92,29 +94,47 @@ export class AppUI {
     this.isInGame = false;
     const isNewBest = this.saveMgr.recordEndlessScore(score);
     const best = this.saveMgr.getData().endlessBestScore;
+    const rank = getChefRank(score);
+    const nextRank = getNextChefRank(score);
+    const needMore = nextRank ? nextRank.minScore - score : 0;
 
     this.root.innerHTML = `
       <div class="screen-backdrop">
         <div class="modal-card" style="text-align:center;">
-          <div class="mascot-emblem" style="width:76px;height:76px;margin:0 auto 10px;">${beGaoSvg(true)}</div>
-          <h2 class="folk-title" style="font-size:22px;">Bếp Vô Tận Kết Thúc</h2>
-          <p style="font-size:13px;color:var(--ink-soft);margin:8px 0 14px;">
-            Bé Gạo đã bay thật dẻo dai qua khắp ba miền đất nước!
-          </p>
-          <div class="recipe-section" style="display:flex;justify-content:space-around;">
+          <div class="mascot-emblem" style="width:76px;height:76px;margin:0 auto 8px;">${beGaoSvg(true)}</div>
+          <p class="side-kicker" style="margin-bottom:2px;">BẾP VÔ TẬN · DANH HIỆU</p>
+          <h2 class="folk-title" style="font-size:21px;">${rank.icon} ${rank.title}</h2>
+
+          <div class="recipe-section" style="display:flex;justify-content:space-around;margin-top:10px;">
             <div>
               <div style="font-size:11px;color:var(--ink-soft);font-weight:700;">ĐIỂM LẦN NÀY</div>
-              <div style="font-size:26px;font-weight:800;color:var(--lacquer);">${score}</div>
+              <div style="font-size:30px;font-weight:800;color:var(--lacquer);">${score}</div>
             </div>
             <div>
               <div style="font-size:11px;color:var(--ink-soft);font-weight:700;">KỶ LỤC</div>
-              <div style="font-size:26px;font-weight:800;color:var(--gold);">${best}</div>
+              <div style="font-size:30px;font-weight:800;color:var(--gold);">${best}</div>
             </div>
           </div>
-          ${isNewBest ? '<p style="font-size:12.5px;font-weight:800;color:var(--bamboo);">🎉 Kỷ lục mới!</p>' : ''}
-          <div class="modal-actions">
-            <button class="btn btn-secondary" id="endless-map">Bản Đồ</button>
-            <button class="btn btn-primary" id="endless-retry">Chơi Lại</button>
+
+          ${isNewBest ? '<p style="font-size:12.5px;font-weight:800;color:var(--bamboo);margin:4px 0;">🎉 Kỷ lục cá nhân mới!</p>' : ''}
+          ${
+            nextRank
+              ? `<p style="font-size:12px;color:var(--ink-soft);margin:4px 0 10px;">
+                  🔥 Chỉ còn thiếu <strong>${needMore} điểm</strong> để đạt <strong>${nextRank.icon} ${nextRank.title}</strong>!
+                </p>`
+              : `<p style="font-size:12px;color:var(--lacquer);font-weight:800;margin:4px 0 10px;">
+                  👑 Bạn đã đạt danh hiệu cao nhất Vua Bếp Đất Việt!
+                </p>`
+          }
+
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+            <button class="btn btn-play-hero" id="endless-retry" style="padding:12px 16px;font-size:15px;">
+              ⚡ Chơi Lại Ngay
+            </button>
+            <div class="modal-actions" style="margin-top:0;">
+              <button class="btn btn-gold" id="endless-share">📸 Khoe Kỷ Lục</button>
+              <button class="btn btn-secondary" id="endless-map">🗺️ Bản Đồ</button>
+            </div>
           </div>
         </div>
       </div>
@@ -128,6 +148,18 @@ export class AppUI {
     this.root.querySelector('#endless-retry')?.addEventListener('click', () => {
       this.soundMgr.playClick();
       this.launchEndless();
+    });
+    this.root.querySelector('#endless-share')?.addEventListener('click', async () => {
+      this.soundMgr.playClick();
+      try {
+        const res = await exportEndlessPostcard(score, best);
+        this.showToast(
+          res === 'shared' ? 'Đã mở khay chia sẻ kỷ lục!' : 'Đã tải ảnh Kỷ Lục Bếp Vô Tận (.png)!',
+          'good'
+        );
+      } catch {
+        this.showToast('Không thể xuất ảnh trên trình duyệt này.', 'warn');
+      }
     });
   }
 
@@ -205,6 +237,9 @@ export class AppUI {
     const completed = this.saveMgr.getCompletedLevelIds();
     const totalStars = this.saveMgr.getTotalStars();
     const allDone = this.saveMgr.isAllCompleted() || save.testUnlockAll;
+    // Unlock Endless Mode early right after completing Level 1 (or in Test Mode)!
+    const endlessUnlocked = completed.length >= 1 || save.testUnlockAll;
+    const bestRank = getChefRank(save.endlessBestScore);
     const nextPlayableId = Math.min(save.unlockedLevel, LEVELS.length);
     const nextPlayable = getLevelById(nextPlayableId);
 
@@ -292,6 +327,25 @@ export class AppUI {
             <span class="quick-play-cta">▶ CHƠI</span>
           </button>
 
+          <button class="endless-strip-card ${endlessUnlocked ? '' : 'locked'}" id="btn-endless-top">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <div style="font-size:26px;flex-shrink:0;">${endlessUnlocked ? bestRank.icon : '🔒'}</div>
+              <div style="min-width:0;text-align:left;">
+                <div style="font-size:13px;font-weight:800;color:var(--ink);">♾️ Bếp Vô Tận · Đua Điểm Kiểu Flappy</div>
+                <div style="font-size:11px;color:var(--ink-soft);">
+                  ${
+                    endlessUnlocked
+                      ? `Kỷ lục: ${save.endlessBestScore} điểm (${bestRank.title})`
+                      : 'Hoàn thành Màn 1 (Phở Bò) để mở khóa chế độ đua điểm!'
+                  }
+                </div>
+              </div>
+            </div>
+            <span class="play-pill" style="margin-top:0;background:${endlessUnlocked ? '#c48418' : '#8a7a6a'};color:#fff;">
+              ${endlessUnlocked ? '⚡ Đua ngay' : 'Khóa'}
+            </span>
+          </button>
+
           ${renderGroup('bac', 'Hồi I · Miền Bắc', 'Làm quen · 4 nguyên liệu')}
           ${renderGroup('trung', 'Hồi II · Miền Trung', 'Đồ sai · Mưa & Gió')}
           ${renderGroup('nam', 'Hồi III · Miền Nam', 'Cột động · Đúng thứ tự')}
@@ -373,8 +427,17 @@ export class AppUI {
       this.renderFinale();
     });
 
+    this.root.querySelector('#btn-endless-top')?.addEventListener('click', () => {
+      if (!endlessUnlocked) {
+        this.showToast('Hoàn thành Màn 1 (hoặc bật Thử nghiệm) để mở Bếp Vô Tận!', 'info');
+        return;
+      }
+      this.soundMgr.playClick();
+      this.launchEndless();
+    });
+
     this.root.querySelector('#btn-endless')?.addEventListener('click', () => {
-      if (!allDone) return;
+      if (!endlessUnlocked) return;
       this.soundMgr.playClick();
       this.launchEndless();
     });
@@ -550,8 +613,17 @@ export class AppUI {
     if (!hud) return;
 
     const muted = this.saveMgr.getData().muted;
+    const endlessRank = hud.isEndless ? getChefRank(hud.endlessScore) : null;
+    const endlessNext = hud.isEndless ? getNextChefRank(hud.endlessScore) : null;
     const ingHtml = hud.isEndless
-      ? `<span class="ing-chip next-required">🌾 Điểm Bếp Vô Tận: ${hud.endlessScore}</span>`
+      ? `
+          <span class="ing-chip next-required">${endlessRank?.icon ?? '🌾'} Điểm: ${hud.endlessScore}</span>
+          ${
+            endlessNext
+              ? `<span class="ing-chip">Còn ${endlessNext.minScore - hud.endlessScore}đ → ${endlessNext.icon} ${endlessNext.title}</span>`
+              : `<span class="ing-chip done">👑 Vua Bếp Đất Việt</span>`
+          }
+        `
       : hud.ingredients
           .map((ing, idx) => {
             const done = hud.collectedIds.includes(ing.id);
@@ -727,16 +799,6 @@ export class AppUI {
           </div>
 
           <div class="recipe-section">
-            <h4>🍳 Nguyên Liệu & Cách Làm Rút Gọn</h4>
-            <p style="margin-bottom:6px;font-weight:700;color:var(--ink-soft);">
-              ${level.ingredients.map((i) => `${i.emoji} ${i.shortName}`).join(' · ')}
-            </p>
-            <ol class="recipe-steps">
-              ${level.recipe.steps.map((s) => `<li>${s}</li>`).join('')}
-            </ol>
-          </div>
-
-          <div class="recipe-section">
             <h4>💡 Điều Thú Vị</h4>
             <p>${level.recipe.funFact}</p>
           </div>
@@ -750,10 +812,41 @@ export class AppUI {
             }</p>
           </div>
 
+          <details class="recipe-details">
+            <summary>🍳 Xem nguyên liệu & 4 bước cách nấu chi tiết</summary>
+            <div class="recipe-details-body">
+              <p style="margin:0 0 6px;font-weight:700;color:var(--ink-soft);font-size:12px;">
+                ${level.ingredients.map((i) => `${i.emoji} ${i.shortName}`).join(' · ')}
+              </p>
+              <ol class="recipe-steps">
+                ${level.recipe.steps.map((s) => `<li>${s}</li>`).join('')}
+              </ol>
+            </div>
+          </details>
+
+          <button class="btn btn-gold" id="rc-share-postcard" style="width:100%;margin-top:10px;">
+            📸 Lưu / Khoe Bưu Thiếp Món Này
+          </button>
+
           <div class="modal-actions">${actionButtons}</div>
         </div>
       </div>
     `;
+
+    this.root.querySelector('#rc-share-postcard')?.addEventListener('click', async () => {
+      this.soundMgr.playClick();
+      try {
+        const res = await exportDishPostcard(level, Math.max(stars, 1));
+        this.showToast(
+          res === 'shared'
+            ? `Đã mở khay chia sẻ Bưu Thiếp ${level.dishName}!`
+            : `Đã tải ảnh Bưu Thiếp ${level.dishName} (.png) — gửi ngay lên Zalo/FB nhé!`,
+          'good'
+        );
+      } catch {
+        this.showToast('Không thể xuất ảnh Bưu Thiếp trên trình duyệt này.', 'warn');
+      }
+    });
 
     this.root.querySelector('#rc-map')?.addEventListener('click', () => {
       this.soundMgr.playClick();
