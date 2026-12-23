@@ -12,7 +12,14 @@ import {
 } from '../state/ChallengeManager';
 import type { SaveManager } from '../state/SaveManager';
 import type { HudSnapshot, LevelConfig } from '../types';
-import { exportDishPostcard, exportEndlessPostcard } from './PostcardExporter';
+import {
+  canNativeSharePostcard,
+  generateDishPostcard,
+  generateEndlessPostcard,
+  type GeneratedPostcard,
+  triggerDirectDownload,
+  triggerNativeShare
+} from './PostcardExporter';
 
 function escapeHtml(raw: string): string {
   return raw
@@ -214,14 +221,74 @@ export class AppUI {
     this.root.querySelector('#endless-share')?.addEventListener('click', async () => {
       this.soundMgr.playClick();
       try {
-        const res = await exportEndlessPostcard(score, best, maxCombo, biomeLabel);
-        this.showToast(
-          res === 'shared' ? 'Đã mở khay chia sẻ kỷ lục!' : 'Đã tải ảnh Kỷ Lục Bếp Vô Tận (.png)!',
-          'good'
-        );
+        const postcard = await generateEndlessPostcard(score, best, maxCombo, biomeLabel);
+        this.openPostcardPreviewModal(postcard);
       } catch {
-        this.showToast('Không thể xuất ảnh trên trình duyệt này.', 'warn');
+        this.showToast('Không thể tạo ảnh Bưu Thiếp trên trình duyệt này.', 'warn');
       }
+    });
+  }
+
+  /** Reliable cross-platform Postcard Preview overlay (works on Zalo/FB WebView, iOS Safari, Android & Desktop!) */
+  private openPostcardPreviewModal(postcard: GeneratedPostcard): void {
+    document.getElementById('postcard-preview-modal')?.remove();
+    const canShare = canNativeSharePostcard(postcard);
+
+    const overlay = document.createElement('div');
+    overlay.className = 'screen-backdrop';
+    overlay.id = 'postcard-preview-modal';
+    overlay.style.zIndex = '55';
+
+    overlay.innerHTML = `
+      <div class="modal-card modal-card-sticky" style="max-height:94%;">
+        <div class="modal-scroll-body" style="text-align:center;">
+          <p class="side-kicker" style="margin:0 0 4px;">📸 BƯU THIẾP ĐÃ SẴN SÀNG</p>
+          <div class="postcard-preview-wrap">
+            <img src="${postcard.dataUrl}" alt="${escapeHtml(postcard.shareTitle)}" class="postcard-preview-img" />
+          </div>
+          <p class="postcard-save-tip">
+            💡 <strong>Mẹo cho Zalo / Facebook / iPhone:</strong> Nhấn giữ trực tiếp vào bức ảnh bên trên → chọn
+            <strong>Lưu ảnh</strong> để đăng ngay lên Zalo / Facebook!
+          </p>
+        </div>
+        <div class="modal-sticky-footer">
+          ${
+            canShare
+              ? `<button class="btn btn-play-hero" id="pc-native-share" style="width:100%;padding:11px 14px;font-size:14.5px;">
+                  📤 Chia Sẻ Ngay (Zalo / FB / ...)
+                </button>`
+              : ''
+          }
+          <div class="sticky-sub-row">
+            <button class="btn ${canShare ? 'btn-gold' : 'btn-primary'}" id="pc-download">⬇️ Tải Ảnh (.png)</button>
+            <button class="btn btn-secondary" id="pc-close">Đóng</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.root.appendChild(overlay);
+
+    overlay.querySelector('#pc-native-share')?.addEventListener('click', async () => {
+      this.soundMgr.playClick();
+      const res = await triggerNativeShare(postcard);
+      if (res === 'shared') {
+        this.showToast('Đã chia sẻ ảnh Bưu Thiếp thành công!', 'good');
+      } else if (res === 'unsupported') {
+        triggerDirectDownload(postcard);
+        this.showToast('Đã tải ảnh — hoặc nhấn giữ ảnh phía trên để lưu vào máy!', 'info');
+      }
+    });
+
+    overlay.querySelector('#pc-download')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      triggerDirectDownload(postcard);
+      this.showToast('Đang tải ảnh (.png)! Nếu dùng Zalo/FB hãy nhấn giữ trực tiếp vào ảnh để lưu.', 'good');
+    });
+
+    overlay.querySelector('#pc-close')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      overlay.remove();
     });
   }
 
@@ -980,15 +1047,10 @@ export class AppUI {
     this.root.querySelector('#rc-share-postcard')?.addEventListener('click', async () => {
       this.soundMgr.playClick();
       try {
-        const res = await exportDishPostcard(level, Math.max(stars, 1));
-        this.showToast(
-          res === 'shared'
-            ? `Đã mở khay chia sẻ Bưu Thiếp ${level.dishName}!`
-            : `Đã tải ảnh Bưu Thiếp ${level.dishName} (.png) — gửi ngay lên Zalo/FB nhé!`,
-          'good'
-        );
+        const postcard = await generateDishPostcard(level, Math.max(stars, 1));
+        this.openPostcardPreviewModal(postcard);
       } catch {
-        this.showToast('Không thể xuất ảnh Bưu Thiếp trên trình duyệt này.', 'warn');
+        this.showToast('Không thể tạo ảnh Bưu Thiếp trên trình duyệt này.', 'warn');
       }
     });
 
