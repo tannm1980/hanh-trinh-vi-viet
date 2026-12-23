@@ -538,41 +538,47 @@ export class AppUI {
 
     this.root.innerHTML = `
       <div class="screen-backdrop">
-        <div class="modal-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <span class="side-kicker" style="margin:0;">MÀN ${level.id} · ${level.region.toUpperCase()}</span>
-            <button class="btn btn-secondary btn-sm" id="intro-skip">Bỏ qua & Bay →</button>
-          </div>
-
-          <div class="recipe-hero">
-            <div class="recipe-emoji-frame">${level.dishEmoji}</div>
-            <div>
-              <h2 class="folk-title" style="font-size:22px;">${level.dishName}</h2>
-              <div style="font-size:12px;color:var(--ink-soft);margin-top:2px;">${level.subtitle}</div>
+        <div class="modal-card modal-card-sticky">
+          <div class="modal-scroll-body">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <span class="side-kicker" style="margin:0;">MÀN ${level.id} · ${level.region.toUpperCase()}</span>
+              <button class="btn btn-secondary btn-sm" id="intro-skip">Bỏ qua →</button>
             </div>
-          </div>
 
-          <div class="recipe-section">
-            <h4>📖 Lời kể của Bà</h4>
-            <p style="font-style:italic;">"${level.introStory}"</p>
-          </div>
-
-          <div class="recipe-section">
-            <h4>🧺 Nguyên Liệu Cần Nhặt ${level.requireOrder ? '(ĐÚNG THỨ TỰ 1 → 5)' : ''}</h4>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-              ${ingListHtml}
+            <div class="recipe-hero">
+              <div class="recipe-emoji-frame">${level.dishEmoji}</div>
+              <div>
+                <h2 class="folk-title" style="font-size:22px;">${level.dishName}</h2>
+                <div style="font-size:12px;color:var(--ink-soft);margin-top:2px;">${level.subtitle}</div>
+              </div>
             </div>
+
+            <div class="recipe-section">
+              <h4>📖 Lời kể của Bà</h4>
+              <p style="font-style:italic;">"${level.introStory}"</p>
+            </div>
+
+            <div class="recipe-section">
+              <h4>🧺 Nguyên Liệu Cần Nhặt ${level.requireOrder ? '(ĐÚNG THỨ TỰ 1 → 5)' : ''}</h4>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+                ${ingListHtml}
+              </div>
+            </div>
+
+            ${decoyHtml}
+
+            <p style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 0;line-height:1.45;">
+              💡 ${level.mechanicHint}
+            </p>
           </div>
 
-          ${decoyHtml}
-
-          <p style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 0;line-height:1.45;">
-            💡 ${level.mechanicHint}
-          </p>
-
-          <div class="modal-actions">
-            <button class="btn btn-secondary" id="intro-back">Quay Lại</button>
-            <button class="btn btn-primary" id="intro-play">🌾 Bay Đi Tìm!</button>
+          <div class="modal-sticky-footer">
+            <div class="sticky-sub-row">
+              <button class="btn btn-secondary" id="intro-back" style="flex:0.45;">← Quay Lại</button>
+              <button class="btn btn-play-hero" id="intro-play" style="flex:1;padding:11px 14px;font-size:14.5px;">
+                ▶ Bay Đi Tìm!
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -759,76 +765,92 @@ export class AppUI {
         `
         : '';
 
-    let actionButtons = '';
+    let stickyFooterHtml = '';
     if (opts.mode === 'victory') {
       const hasNext = level.id < LEVELS.length;
-      actionButtons = `
-        <button class="btn btn-secondary" id="rc-map">Bản Đồ</button>
-        <button class="btn btn-gold" id="rc-replay">Chơi Lại</button>
-        <button class="btn btn-primary" id="rc-next">${hasNext ? `Màn ${level.id + 1} →` : '🍲 Mâm Cơm!'}</button>
+      const nextDish = hasNext ? getLevelById(level.id + 1) : null;
+      stickyFooterHtml = `
+        <button class="btn btn-play-hero" id="rc-next" style="width:100%;padding:12px 14px;font-size:15px;">
+          ${nextDish ? `▶ CHƠI TIẾP · Màn ${nextDish.id}: ${nextDish.dishName} →` : '🍲 MỞ MÂM CƠM SUM HỌP!'}
+        </button>
+        <div class="sticky-sub-row">
+          <button class="btn btn-gold" id="rc-share-postcard">📸 Khoe</button>
+          <button class="btn btn-secondary" id="rc-replay">↻ Chơi lại</button>
+          <button class="btn btn-secondary" id="rc-map">🗺️ Bản đồ</button>
+        </div>
       `;
     } else if (opts.mode === 'cookbook') {
-      actionButtons = `<button class="btn btn-primary" id="rc-close-book">Đóng Trang Sổ</button>`;
+      stickyFooterHtml = `
+        <div class="sticky-sub-row">
+          <button class="btn btn-gold" id="rc-share-postcard">📸 Khoe Bưu Thiếp</button>
+          <button class="btn btn-primary" id="rc-close-book">Đóng Trang Sổ</button>
+        </div>
+      `;
     } else {
-      actionButtons = `<button class="btn btn-primary" id="rc-close-finale">Quay Lại Mâm Cơm</button>`;
+      stickyFooterHtml = `
+        <div class="sticky-sub-row">
+          <button class="btn btn-gold" id="rc-share-postcard">📸 Khoe Bưu Thiếp</button>
+          <button class="btn btn-primary" id="rc-close-finale">Quay Lại Mâm Cơm</button>
+        </div>
+      `;
     }
 
     this.root.innerHTML = `
       <div class="screen-backdrop">
-        <div class="modal-card">
-          ${headerBanner}
+        <div class="modal-card modal-card-sticky">
+          <div class="modal-scroll-body">
+            ${headerBanner}
 
-          <div class="recipe-hero">
-            <div class="recipe-emoji-frame">${level.dishEmoji}</div>
-            <div>
-              <span class="side-kicker" style="margin:0;">${level.regionLabel} · ${level.region}</span>
-              <h2 class="folk-title" style="font-size:22px;">${level.dishName}</h2>
-              <div style="font-size:11.5px;color:var(--ink-soft);margin-top:2px;">${level.subtitle}</div>
+            <div class="recipe-hero">
+              <div class="recipe-emoji-frame">${level.dishEmoji}</div>
+              <div>
+                <span class="side-kicker" style="margin:0;">${level.regionLabel} · ${level.region}</span>
+                <h2 class="folk-title" style="font-size:22px;">${level.dishName}</h2>
+                <div style="font-size:11.5px;color:var(--ink-soft);margin-top:2px;">${level.subtitle}</div>
+              </div>
             </div>
-          </div>
 
-          <div class="recipe-section">
-            <h4>🏛️ Lịch Sử Món Ăn</h4>
-            <p>${level.recipe.history}</p>
-          </div>
-
-          <div class="recipe-section">
-            <h4>✨ Đặc Điểm & Ngũ Vị</h4>
-            <p style="margin-bottom:8px;">${level.recipe.characteristics}</p>
-            <div class="flavor-grid">${flavorBars}</div>
-          </div>
-
-          <div class="recipe-section">
-            <h4>💡 Điều Thú Vị</h4>
-            <p>${level.recipe.funFact}</p>
-          </div>
-
-          <div class="recipe-section secret-box">
-            <h4>🌾 Bí Kíp Của Bà ${hasSecret ? '' : '(Khóa)'}</h4>
-            <p>${
-              hasSecret
-                ? level.recipe.grandmaSecret
-                : 'Hoàn thành màn này với 3 Sao (0 lỗi) để mở khóa bí kíp nấu ăn gia truyền của Bà!'
-            }</p>
-          </div>
-
-          <details class="recipe-details">
-            <summary>🍳 Xem nguyên liệu & 4 bước cách nấu chi tiết</summary>
-            <div class="recipe-details-body">
-              <p style="margin:0 0 6px;font-weight:700;color:var(--ink-soft);font-size:12px;">
-                ${level.ingredients.map((i) => `${i.emoji} ${i.shortName}`).join(' · ')}
-              </p>
-              <ol class="recipe-steps">
-                ${level.recipe.steps.map((s) => `<li>${s}</li>`).join('')}
-              </ol>
+            <div class="recipe-section">
+              <h4>🏛️ Lịch Sử Món Ăn</h4>
+              <p>${level.recipe.history}</p>
             </div>
-          </details>
 
-          <button class="btn btn-gold" id="rc-share-postcard" style="width:100%;margin-top:10px;">
-            📸 Lưu / Khoe Bưu Thiếp Món Này
-          </button>
+            <div class="recipe-section">
+              <h4>✨ Đặc Điểm & Ngũ Vị</h4>
+              <p style="margin-bottom:8px;">${level.recipe.characteristics}</p>
+              <div class="flavor-grid">${flavorBars}</div>
+            </div>
 
-          <div class="modal-actions">${actionButtons}</div>
+            <div class="recipe-section">
+              <h4>💡 Điều Thú Vị</h4>
+              <p>${level.recipe.funFact}</p>
+            </div>
+
+            <div class="recipe-section secret-box">
+              <h4>🌾 Bí Kíp Của Bà ${hasSecret ? '' : '(Khóa)'}</h4>
+              <p>${
+                hasSecret
+                  ? level.recipe.grandmaSecret
+                  : 'Hoàn thành màn này với 3 Sao (0 lỗi) để mở khóa bí kíp nấu ăn gia truyền của Bà!'
+              }</p>
+            </div>
+
+            <details class="recipe-details">
+              <summary>🍳 Xem nguyên liệu & 4 bước cách nấu chi tiết</summary>
+              <div class="recipe-details-body">
+                <p style="margin:0 0 6px;font-weight:700;color:var(--ink-soft);font-size:12px;">
+                  ${level.ingredients.map((i) => `${i.emoji} ${i.shortName}`).join(' · ')}
+                </p>
+                <ol class="recipe-steps">
+                  ${level.recipe.steps.map((s) => `<li>${s}</li>`).join('')}
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <div class="modal-sticky-footer">
+            ${stickyFooterHtml}
+          </div>
         </div>
       </div>
     `;

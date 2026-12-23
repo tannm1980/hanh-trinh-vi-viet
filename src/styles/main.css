@@ -252,6 +252,41 @@ kbd {
   position: relative;
 }
 
+.modal-card-sticky {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-scroll-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 16px 10px;
+}
+
+.modal-sticky-footer {
+  flex-shrink: 0;
+  padding: 10px 14px 12px;
+  background: linear-gradient(180deg, rgba(244, 232, 202, 0.96) 0%, #ead6a8 100%);
+  border-top: 2px solid #d4a64a;
+  box-shadow: 0 -6px 16px rgba(43, 30, 22, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sticky-sub-row {
+  display: flex;
+  gap: 6px;
+}
+
+.sticky-sub-row .btn {
+  flex: 1;
+  padding: 8px 6px;
+  font-size: 12px;
+}
+
 .folk-title {
   font-family: 'Playfair Display', Georgia, serif;
   margin: 0;
