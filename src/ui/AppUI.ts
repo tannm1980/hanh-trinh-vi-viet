@@ -1,7 +1,14 @@
 import { getLevelById, LEVELS } from '../data/levels';
 import { getChefRank, getNextChefRank } from '../data/ranks';
-import type { GameBridge, ToastKind } from '../game/GameBridge';
+import type { EndlessResult, GameBridge, ToastKind } from '../game/GameBridge';
 import type { SoundManager } from '../game/systems/SoundManager';
+import {
+  type ChallengeInfo,
+  getSavedPlayerName,
+  parseChallengeFromUrl,
+  savePlayerName,
+  shareOrCopyChallenge
+} from '../state/ChallengeManager';
 import type { SaveManager } from '../state/SaveManager';
 import type { HudSnapshot, LevelConfig } from '../types';
 import { exportDishPostcard, exportEndlessPostcard } from './PostcardExporter';
@@ -45,6 +52,7 @@ export class AppUI {
 
   private activeHud: HudSnapshot | null = null;
   private isInGame = false;
+  private incomingChallenge: ChallengeInfo | null = null;
 
   constructor(root: HTMLElement, toastRoot: HTMLElement, bridge: GameBridge, saveMgr: SaveManager, soundMgr: SoundManager) {
     this.root = root;
@@ -52,10 +60,12 @@ export class AppUI {
     this.bridge = bridge;
     this.saveMgr = saveMgr;
     this.soundMgr = soundMgr;
+    this.incomingChallenge = parseChallengeFromUrl();
   }
 
   init(): void {
-    if (!this.saveMgr.getData().prologueSeen) {
+    // If opened via a Friend Challenge URL (?challenge=...), always show the Title screen with the Challenge banner!
+    if (this.incomingChallenge || !this.saveMgr.getData().prologueSeen) {
       this.renderPrologue();
     } else {
       this.renderWorldMap();
@@ -90,49 +100,64 @@ export class AppUI {
     });
   }
 
-  onEndlessGameOver(score: number): void {
+  onEndlessGameOver(result: EndlessResult): void {
     this.isInGame = false;
+    const { score, maxCombo, biomeLabel, challengeBeaten } = result;
     const isNewBest = this.saveMgr.recordEndlessScore(score);
     const best = this.saveMgr.getData().endlessBestScore;
     const rank = getChefRank(score);
     const nextRank = getNextChefRank(score);
     const needMore = nextRank ? nextRank.minScore - score : 0;
 
+    const challengeBanner = this.incomingChallenge
+      ? challengeBeaten
+        ? `<div class="challenge-result-win">🏆 Bạn đã ĐÁNH BẠI kỷ lục ${this.incomingChallenge.targetScore}đ của ${this.incomingChallenge.challengerName}!</div>`
+        : `<div class="challenge-result-try">⚔️ Còn thiếu ${Math.max(1, this.incomingChallenge.targetScore + 1 - score)}đ để thắng ${this.incomingChallenge.challengerName} (${this.incomingChallenge.targetScore}đ)!</div>`
+      : '';
+
     this.root.innerHTML = `
       <div class="screen-backdrop">
         <div class="modal-card" style="text-align:center;">
-          <div class="mascot-emblem" style="width:76px;height:76px;margin:0 auto 8px;">${beGaoSvg(true)}</div>
-          <p class="side-kicker" style="margin-bottom:2px;">BẾP VÔ TẬN · DANH HIỆU</p>
+          <div class="mascot-emblem" style="width:74px;height:74px;margin:0 auto 6px;">${beGaoSvg(true)}</div>
+          <p class="side-kicker" style="margin-bottom:2px;">TẦNG ${rank.tier} · ${biomeLabel.toUpperCase()}</p>
           <h2 class="folk-title" style="font-size:21px;">${rank.icon} ${rank.title}</h2>
+          ${challengeBanner}
 
-          <div class="recipe-section" style="display:flex;justify-content:space-around;margin-top:10px;">
+          <div class="recipe-section" style="display:flex;justify-content:space-around;margin-top:8px;">
             <div>
-              <div style="font-size:11px;color:var(--ink-soft);font-weight:700;">ĐIỂM LẦN NÀY</div>
-              <div style="font-size:30px;font-weight:800;color:var(--lacquer);">${score}</div>
+              <div style="font-size:10.5px;color:var(--ink-soft);font-weight:700;">ĐIỂM LẦN NÀY</div>
+              <div style="font-size:28px;font-weight:800;color:var(--lacquer);">${score}</div>
             </div>
             <div>
-              <div style="font-size:11px;color:var(--ink-soft);font-weight:700;">KỶ LỤC</div>
-              <div style="font-size:30px;font-weight:800;color:var(--gold);">${best}</div>
+              <div style="font-size:10.5px;color:var(--ink-soft);font-weight:700;">KỶ LỤC</div>
+              <div style="font-size:28px;font-weight:800;color:var(--gold);">${best}</div>
+            </div>
+            <div>
+              <div style="font-size:10.5px;color:var(--ink-soft);font-weight:700;">MAX COMBO</div>
+              <div style="font-size:28px;font-weight:800;color:var(--bamboo);">${maxCombo}</div>
             </div>
           </div>
 
-          ${isNewBest ? '<p style="font-size:12.5px;font-weight:800;color:var(--bamboo);margin:4px 0;">🎉 Kỷ lục cá nhân mới!</p>' : ''}
+          ${isNewBest ? '<p style="font-size:12px;font-weight:800;color:var(--bamboo);margin:3px 0;">🎉 Kỷ lục cá nhân mới!</p>' : ''}
           ${
             nextRank
-              ? `<p style="font-size:12px;color:var(--ink-soft);margin:4px 0 10px;">
-                  🔥 Chỉ còn thiếu <strong>${needMore} điểm</strong> để đạt <strong>${nextRank.icon} ${nextRank.title}</strong>!
+              ? `<p style="font-size:11.8px;color:var(--ink-soft);margin:3px 0 8px;">
+                  🔥 Chỉ còn thiếu <strong>${needMore} điểm</strong> để lên <strong>Tầng ${nextRank.tier}: ${nextRank.icon} ${nextRank.title}</strong>!
                 </p>`
-              : `<p style="font-size:12px;color:var(--lacquer);font-weight:800;margin:4px 0 10px;">
-                  👑 Bạn đã đạt danh hiệu cao nhất Vua Bếp Đất Việt!
+              : `<p style="font-size:12px;color:var(--lacquer);font-weight:800;margin:3px 0 8px;">
+                  👑 Đỉnh cao Vua Bếp Đất Việt!
                 </p>`
           }
 
-          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
             <button class="btn btn-play-hero" id="endless-retry" style="padding:12px 16px;font-size:15px;">
               ⚡ Chơi Lại Ngay
             </button>
+            <button class="btn btn-primary" id="endless-challenge" style="padding:10px 14px;font-size:13px;">
+              ⚔️ ${challengeBeaten ? 'Gửi Link Đáp Trả Thách Đấu!' : 'Tạo Link Thách Đấu Bạn Bè'}
+            </button>
             <div class="modal-actions" style="margin-top:0;">
-              <button class="btn btn-gold" id="endless-share">📸 Khoe Kỷ Lục</button>
+              <button class="btn btn-gold" id="endless-share">📸 Khoe Ảnh</button>
               <button class="btn btn-secondary" id="endless-map">🗺️ Bản Đồ</button>
             </div>
           </div>
@@ -149,10 +174,30 @@ export class AppUI {
       this.soundMgr.playClick();
       this.launchEndless();
     });
+    this.root.querySelector('#endless-challenge')?.addEventListener('click', async () => {
+      this.soundMgr.playClick();
+      const target = Math.max(score, 1);
+      const savedName = getSavedPlayerName();
+      const entered = window.prompt('Nhập tên ngắn của bạn để hiện trên lời thách đấu:', savedName || 'Bếp Trưởng');
+      if (entered === null) return;
+      const finalName = entered.trim() || 'Bếp Trưởng';
+      savePlayerName(finalName);
+      try {
+        const res = await shareOrCopyChallenge(target, finalName);
+        this.showToast(
+          res === 'shared'
+            ? `Đã gửi lời thách đấu ${target}đ!`
+            : `Đã chép link thách đấu ${target}đ! Dán gửi ngay qua Zalo / Messenger nhé!`,
+          'good'
+        );
+      } catch {
+        this.showToast('Không thể sao chép link trên trình duyệt này.', 'warn');
+      }
+    });
     this.root.querySelector('#endless-share')?.addEventListener('click', async () => {
       this.soundMgr.playClick();
       try {
-        const res = await exportEndlessPostcard(score, best);
+        const res = await exportEndlessPostcard(score, best, maxCombo, biomeLabel);
         this.showToast(
           res === 'shared' ? 'Đã mở khay chia sẻ kỷ lục!' : 'Đã tải ảnh Kỷ Lục Bếp Vô Tận (.png)!',
           'good'
@@ -169,6 +214,21 @@ export class AppUI {
 
     const nextId = Math.min(this.saveMgr.getData().unlockedLevel, LEVELS.length);
     const nextLvl = getLevelById(nextId);
+    const ch = this.incomingChallenge;
+
+    const challengeCardHtml = ch
+      ? `
+        <div class="challenge-invite-box">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.8px;color:#ffe285;">⚔️ LỜI THÁCH ĐẤU TỪ BẠN BÈ</div>
+          <div style="font-size:14.5px;font-weight:800;margin:3px 0 8px;">
+            ${ch.challengerName} thách bạn vượt ${ch.targetScore} điểm ở Bếp Vô Tận!
+          </div>
+          <button class="btn btn-gold" id="btn-accept-challenge" style="width:100%;font-size:14px;padding:11px;">
+            ⚔️ NHẬN THÁCH ĐẤU NGAY (${ch.targetScore}đ)
+          </button>
+        </div>
+      `
+      : '';
 
     this.root.innerHTML = `
       <div class="screen-full">
@@ -179,6 +239,8 @@ export class AppUI {
           <p style="margin:6px 0 0;font-size:12.5px;color:var(--ink-soft);line-height:1.48;max-width:340px;">
             Cùng <strong>Bé Gạo</strong> bay qua 3 miền gom lại 10 trang Sổ Bếp của Bà và khám phá tinh hoa ẩm thực Việt!
           </p>
+
+          ${challengeCardHtml}
 
           <div class="prologue-mini-steps">
             <div class="mini-step-pill">
@@ -207,6 +269,13 @@ export class AppUI {
         </div>
       </div>
     `;
+
+    this.root.querySelector('#btn-accept-challenge')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      this.saveMgr.markPrologueSeen();
+      this.saveMgr.markTutorialSeen();
+      this.launchEndless();
+    });
 
     this.root.querySelector('#btn-play-now')?.addEventListener('click', () => {
       this.soundMgr.playClick();
@@ -237,8 +306,8 @@ export class AppUI {
     const completed = this.saveMgr.getCompletedLevelIds();
     const totalStars = this.saveMgr.getTotalStars();
     const allDone = this.saveMgr.isAllCompleted() || save.testUnlockAll;
-    // Unlock Endless Mode early right after completing Level 1 (or in Test Mode)!
-    const endlessUnlocked = completed.length >= 1 || save.testUnlockAll;
+    // Unlock Endless Mode early right after completing Level 1, in Test Mode, OR via Friend Challenge link!
+    const endlessUnlocked = completed.length >= 1 || save.testUnlockAll || this.incomingChallenge !== null;
     const bestRank = getChefRank(save.endlessBestScore);
     const nextPlayableId = Math.min(save.unlockedLevel, LEVELS.length);
     const nextPlayable = getLevelById(nextPlayableId);
@@ -611,7 +680,7 @@ export class AppUI {
   private launchEndless(): void {
     this.isInGame = true;
     this.root.innerHTML = '';
-    this.bridge.startEndless();
+    this.bridge.startEndless(this.incomingChallenge);
   }
 
   private renderHud(): void {
@@ -621,13 +690,20 @@ export class AppUI {
     const muted = this.saveMgr.getData().muted;
     const endlessRank = hud.isEndless ? getChefRank(hud.endlessScore) : null;
     const endlessNext = hud.isEndless ? getNextChefRank(hud.endlessScore) : null;
+    const mult = hud.endlessMultiplier ?? 1;
+
     const ingHtml = hud.isEndless
       ? `
-          <span class="ing-chip next-required">${endlessRank?.icon ?? '🌾'} Điểm: ${hud.endlessScore}</span>
+          <span class="ing-chip next-required">${endlessRank?.icon ?? '🌾'} ${hud.endlessScore}đ</span>
+          ${mult > 1 ? `<span class="ing-chip combo-chip">🔥 Combo ×${mult}</span>` : ''}
           ${
-            endlessNext
-              ? `<span class="ing-chip">Còn ${endlessNext.minScore - hud.endlessScore}đ → ${endlessNext.icon} ${endlessNext.title}</span>`
-              : `<span class="ing-chip done">👑 Vua Bếp Đất Việt</span>`
+            hud.challengeTarget
+              ? hud.challengeBeaten
+                ? `<span class="ing-chip done">🏆 Thắng ${hud.challengeName}!</span>`
+                : `<span class="ing-chip" style="border-color:#ff9478;">🎯 Vượt ${hud.challengeTarget}đ (${hud.challengeName})</span>`
+              : endlessNext
+                ? `<span class="ing-chip">Còn ${endlessNext.minScore - hud.endlessScore}đ → ${endlessNext.icon} Tầng ${endlessNext.tier}</span>`
+                : `<span class="ing-chip done">👑 Vua Bếp Đất Việt</span>`
           }
         `
       : hud.ingredients
@@ -650,9 +726,9 @@ export class AppUI {
       <div class="hud-bar">
         <div class="hud-top">
           <div>
-            <div class="hud-dish-title">${hud.isEndless ? '♾️ Bếp Vô Tận' : `Màn ${hud.levelId}: ${hud.dishName}`}</div>
+            <div class="hud-dish-title">${hud.isEndless ? `♾️ Bếp Vô Tận · Tầng ${endlessRank?.tier ?? 1}` : `Màn ${hud.levelId}: ${hud.dishName}`}</div>
             <div class="hud-sub-badge">${
-              hud.isEndless ? 'Né chướng ngại & nhặt đặc sản ba miền' : `Lỗi: ${hud.mistakes} · Giữ 50% khi va chạm`
+              hud.isEndless ? `${hud.endlessBiomeLabel ?? 'Miền Bắc'} · Đặc Sản Vàng +5đ` : `Lỗi: ${hud.mistakes} · Giữ 50% khi va chạm`
             }</div>
           </div>
           <div style="display:flex;gap:6px;">

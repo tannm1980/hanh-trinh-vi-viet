@@ -924,6 +924,46 @@ kbd {
   box-shadow: 0 0 10px rgba(255, 214, 79, 0.75);
 }
 
+.ing-chip.combo-chip {
+  background: linear-gradient(180deg, #e04638 0%, #a82018 100%);
+  border-color: #ffe285;
+  color: #fff8e6;
+  box-shadow: 0 0 10px rgba(224, 70, 56, 0.7);
+}
+
+.challenge-invite-box {
+  width: 100%;
+  margin: 12px 0 4px;
+  padding: 12px 14px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #9e231b 0%, #c95722 100%);
+  border: 2px solid #ffe07d;
+  color: #fff9eb;
+  box-shadow: 0 8px 20px rgba(158, 35, 27, 0.35);
+}
+
+.challenge-result-win {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(53, 122, 62, 0.16);
+  border: 1.5px solid #3f7a44;
+  color: #27592c;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.challenge-result-try {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(181, 51, 42, 0.12);
+  border: 1.5px solid rgba(181, 51, 42, 0.45);
+  color: var(--lacquer-dark);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .hud-banner {
   margin-top: 6px;
   text-align: center;

@@ -207,7 +207,7 @@ export function createCollectibleToken(
   scene: Phaser.Scene,
   emoji: string,
   label: string,
-  kind: 'ingredient' | 'decoy' | 'recipe',
+  kind: 'ingredient' | 'decoy' | 'recipe' | 'golden' | 'bonus_scroll',
   accentColor: string,
   orderBadge?: number,
   isHighlightedNext?: boolean
@@ -215,15 +215,14 @@ export function createCollectibleToken(
   const container = scene.add.container(0, 0);
   const g = scene.add.graphics();
 
-  if (kind === 'recipe') {
-    // Radiant Golden Recipe Scroll!
-    g.fillStyle(0xffd859, 0.32);
+  if (kind === 'recipe' || kind === 'bonus_scroll') {
+    // Radiant Golden Recipe Scroll (Story finish OR +10pt Tier 5 Endless Bonus!)
+    g.fillStyle(0xffd859, 0.36);
     g.fillCircle(0, 0, 34);
     g.fillStyle(0xf8e7bd, 1);
     g.fillRoundedRect(-20, -24, 40, 48, 6);
     g.lineStyle(3, 0xc77d1a, 1);
     g.strokeRoundedRect(-20, -24, 40, 48, 6);
-    // Scroll rods
     g.fillStyle(0xa63126, 1);
     g.fillRoundedRect(-24, -27, 48, 7, 3);
     g.fillRoundedRect(-24, 20, 48, 7, 3);
@@ -233,7 +232,7 @@ export function createCollectibleToken(
       .text(0, -2, '📜', { fontSize: '24px', fontFamily: 'Segoe UI Emoji, Apple Color Emoji, sans-serif' })
       .setOrigin(0.5);
     const caption = scene.add
-      .text(0, 34, 'TRANG SỔ', {
+      .text(0, 34, kind === 'bonus_scroll' ? '★ +10Đ' : 'TRANG SỔ', {
         fontSize: '11px',
         fontStyle: 'bold',
         color: '#fff6d1',
@@ -243,6 +242,42 @@ export function createCollectibleToken(
       })
       .setOrigin(0.5);
     container.add([icon, caption]);
+    return container;
+  }
+
+  if (kind === 'golden') {
+    // Risk-Reward Golden Specialty (+5 pts + Combo boost!)
+    g.fillStyle(0xffd23f, 0.38);
+    g.fillCircle(0, 0, 30);
+    g.fillStyle(0xfff5cc, 1);
+    g.fillCircle(0, 0, 21);
+    g.lineStyle(3.5, 0xe89b10, 1);
+    g.strokeCircle(0, 0, 21);
+    container.add(g);
+
+    const icon = scene.add
+      .text(0, -1, emoji, { fontSize: '22px', fontFamily: 'Segoe UI Emoji, Apple Color Emoji, sans-serif' })
+      .setOrigin(0.5);
+    const starTag = scene.add
+      .text(15, -16, '★', {
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#2b1506',
+        backgroundColor: '#ffd23f',
+        padding: { x: 3, y: 0 }
+      })
+      .setOrigin(0.5);
+    const caption = scene.add
+      .text(0, 28, '+5Đ', {
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#ffe875',
+        stroke: '#4f1e0a',
+        strokeThickness: 3,
+        fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+      })
+      .setOrigin(0.5);
+    container.add([icon, starTag, caption]);
     return container;
   }
 

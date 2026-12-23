@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { getLevelById, LEVELS } from '../../data/levels';
-import { getChefRank } from '../../data/ranks';
+import { getChefRank, getEndlessTierParams } from '../../data/ranks';
+import type { ChallengeInfo } from '../../state/ChallengeManager';
 import type { DecoyItem, IngredientItem, LevelConfig } from '../../types';
 import { GAME_WIDTH, PHYSICS, PLAYABLE_HEIGHT, PLAYER_X } from '../config';
 import type { GameBridge } from '../GameBridge';
@@ -21,12 +22,14 @@ interface ObstaclePair {
   passed: boolean;
 }
 
+type TokenKind = 'ingredient' | 'decoy' | 'recipe' | 'golden' | 'bonus_scroll';
+
 interface ActiveToken {
   container: Phaser.GameObjects.Container;
   x: number;
   baseY: number;
   y: number;
-  kind: 'ingredient' | 'decoy' | 'recipe';
+  kind: TokenKind;
   ingredient?: IngredientItem;
   decoy?: DecoyItem;
   radius: number;
@@ -55,6 +58,7 @@ export class PlayScene extends Phaser.Scene {
   private isFirstRunPractice = false;
 
   // World layers
+  private backdropRoot?: Phaser.GameObjects.Container;
   private farLayer?: Phaser.GameObjects.Container;
   private midLayer?: Phaser.GameObjects.Container;
   private groundTile?: Phaser.GameObjects.Container;
@@ -77,12 +81,22 @@ export class PlayScene extends Phaser.Scene {
   private columnsSinceNeededItem = 0;
   private columnCounter = 0;
 
-  // Progression state
+  // Story progression state
   private collectedIds: string[] = [];
   private recipeSpawned = false;
   private mistakes = 0;
+  private canSkipCookingAnim = false;
+  private victoryEmitted = false;
+
+  // Endless 5-tier Sawtooth, Combo & Challenge state
   private endlessScore = 0;
+  private endlessCombo = 0;
+  private endlessMaxCombo = 0;
   private lastEndlessRankMin = 0;
+  private currentEndlessBiomeId = 1;
+  private currentEndlessBiomeLabel = 'Miền Bắc · Hà Nội';
+  private activeChallenge: ChallengeInfo | null = null;
+  private challengeBeaten = false;
 
   // Weather wind cycle
   private elapsedTime = 0;
@@ -101,8 +115,8 @@ export class PlayScene extends Phaser.Scene {
 
   create(): void {
     this.bridge.registerSceneHandlers({
-      startLevel: (levelId, isFirstRun) => this.setupRun(getLevelById(levelId), false, isFirstRun),
-      startEndless: () => this.setupRun(LEVELS[0], true, false),
+      startLevel: (levelId, isFirstRun) => this.setupRun(getLevelById(levelId), false, isFirstRun, null),
+      startEndless: (challenge) => this.setupRun(LEVELS[0], true, false, challenge),
       setPaused: (paused) => this.setPausedState(paused),
       stopToIdle: () => this.clearToIdle()
     });
@@ -147,6 +161,11 @@ export class PlayScene extends Phaser.Scene {
     this.practiceCue?.destroy();
     this.practiceCue = undefined;
 
+    this.backdropRoot = undefined;
+    this.farLayer = undefined;
+    this.midLayer = undefined;
+    this.groundTile = undefined;
+
     this.children.removeAll(true);
   }
 
@@ -157,6 +176,45 @@ export class PlayScene extends Phaser.Scene {
     this.midLayer = layers.midLayer;
     this.groundTile = layers.groundTile;
     this.groundTile.setDepth(20);
+  }
+
+  /** Smoothly swaps Endless Mode sky/parallax biome mid-flight without disturbing Bé Gạo! */
+  private swapBiomeMidFlight(newLevel: LevelConfig): void {
+    this.currentLevel = newLevel;
+
+    // Destroy old background layers (everything at depth < 10 and old groundTile)
+    this.farLayer?.destroy();
+    this.midLayer?.destroy();
+    this.groundTile?.destroy();
+    this.backdropRoot?.destroy();
+
+    // Remove previous sky graphics at depth 0
+    this.children.list.slice().forEach((child) => {
+      if (child instanceof Phaser.GameObjects.Graphics && child.depth === 0) {
+        child.destroy();
+      }
+    });
+
+    const layers = drawSkyAndBackdrop(this, newLevel);
+    this.farLayer = layers.farLayer;
+    this.midLayer = layers.midLayer;
+    this.groundTile = layers.groundTile;
+    this.groundTile.setDepth(20);
+
+    // Refresh weather particles for new biome
+    this.weatherDrops.forEach((w) => w.gfx.destroy());
+    this.weatherDrops = [];
+    this.initWeatherParticles(newLevel);
+
+    // Soft golden transition flash
+    const flash = this.add.rectangle(GAME_WIDTH / 2, PLAYABLE_HEIGHT / 2, GAME_WIDTH, PLAYABLE_HEIGHT, 0xffe8a3, 0.38).setDepth(55);
+    this.tweens.add({
+      targets: flash,
+      alpha: 0,
+      duration: 550,
+      ease: 'Sine.easeOut',
+      onComplete: () => flash.destroy()
+    });
   }
 
   private clearToIdle(): void {
@@ -173,7 +231,7 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
-  private setupRun(level: LevelConfig, isEndless: boolean, isFirstRun: boolean): void {
+  private setupRun(level: LevelConfig, isEndless: boolean, isFirstRun: boolean, challenge: ChallengeInfo | null): void {
     this.currentLevel = level;
     this.isEndless = isEndless;
     this.isFirstRunPractice = isFirstRun && !isEndless;
@@ -181,12 +239,18 @@ export class PlayScene extends Phaser.Scene {
     this.collectedIds = [];
     this.recipeSpawned = false;
     this.mistakes = 0;
-    this.endlessScore = 0;
-    this.lastEndlessRankMin = 0;
+    this.canSkipCookingAnim = false;
+    this.victoryEmitted = false;
 
-    // Generous runway so the first pillar never rushes the player right after tapping!
-    // First pillar spawns only when distanceSinceLastSpawn reaches columnSpacing (~295px)
-    // With initial value 60 (or -25 on first run), player has ~4 to 5 seconds to settle into rhythm!
+    this.endlessScore = 0;
+    this.endlessCombo = 0;
+    this.endlessMaxCombo = 0;
+    this.lastEndlessRankMin = 0;
+    this.currentEndlessBiomeId = 1;
+    this.currentEndlessBiomeLabel = 'Miền Bắc · Hà Nội';
+    this.activeChallenge = isEndless ? challenge : null;
+    this.challengeBeaten = false;
+
     this.distanceSinceLastSpawn = this.isFirstRunPractice ? -25 : 65;
     this.columnsSinceNeededItem = 0;
     this.columnCounter = 0;
@@ -199,23 +263,28 @@ export class PlayScene extends Phaser.Scene {
     this.renderBackdrop(level);
     this.initWeatherParticles(level);
 
-    // Spawn Bé Gạo (wears her cute Phở red scarf on Level 1!)
     this.playerY = PLAYABLE_HEIGHT * 0.44;
     this.playerVy = 0;
     this.player = new BeGaoActor(this, PLAYER_X, this.playerY, !isEndless && level.id === 1);
     this.player.setDepth(30);
 
-    // Ready prompt directly on canvas
+    const endlessTitle = challenge
+      ? `⚔️ VƯỢT ${challenge.targetScore}Đ CỦA ${challenge.challengerName.toUpperCase()}!`
+      : '♾️ BẾP VÔ TẬN — CHẠM ĐỂ BAY!';
+    const endlessSubtitle = challenge
+      ? `Bay xuyên 5 tầng Bắc – Trung – Nam, gom Đặc Sản Vàng (+5đ) & Combo ×3 để đánh bại ${challenge.challengerName}!`
+      : '5 tầng xuyên Việt! Gom Đặc Sản Vàng (+5đ) & giữ chuỗi Combo ×2/×3 để bứt phá kỷ lục!';
+
     this.readyBanner = this.createBanner(
       this.isFirstRunPractice
         ? '👆 CHẠM NHẸ ĐỂ BÉ GẠO VỖ CÁNH!'
         : isEndless
-          ? '♾️ BẾP VÔ TẬN — CHẠM ĐỂ BAY!'
+          ? endlessTitle
           : '👆 CHẠM MÀN HÌNH ĐỂ BAY!',
       this.isFirstRunPractice
         ? 'Nhấn thả nhịp nhàng (hoặc phím Space) để giữ Bé Gạo bay giữa màn hình.\nCột đầu tiên đến rất chậm để bạn kịp làm quen!'
         : isEndless
-          ? 'Bay xa nhất có thể & nhặt nguyên liệu ba miền!'
+          ? endlessSubtitle
           : level.mechanicHint
     );
     this.readyBanner.setDepth(40);
@@ -227,7 +296,6 @@ export class PlayScene extends Phaser.Scene {
   private createBanner(titleText: string, subtitleText: string): Phaser.GameObjects.Container {
     const c = this.add.container(GAME_WIDTH / 2, PLAYABLE_HEIGHT * 0.62);
 
-    // Animated pulsing tap target + bouncing hand right in the open center so user immediately sees where to tap!
     const ripple = this.add.circle(0, -108, 22, 0xffe07d, 0.32);
     ripple.setStrokeStyle(3, 0xffe07d, 0.9);
     this.tweens.add({
@@ -261,23 +329,21 @@ export class PlayScene extends Phaser.Scene {
       ease: 'Sine.easeInOut'
     });
 
-    // Clear high-contrast callout card
     const bg = this.add.graphics();
     bg.fillStyle(0x261a12, 0.9);
     bg.fillRoundedRect(-190, -52, 380, 126, 18);
     bg.lineStyle(2.5, 0xf2c14e, 0.95);
     bg.strokeRoundedRect(-190, -52, 380, 126, 18);
 
-    // Bright red-gold "button-like" badge inside canvas
     const pill = this.add.graphics();
     pill.fillStyle(0xc9352b, 1);
-    pill.fillRoundedRect(-156, -40, 312, 34, 17);
+    pill.fillRoundedRect(-162, -40, 324, 34, 17);
     pill.lineStyle(1.5, 0xffe07d, 1);
-    pill.strokeRoundedRect(-156, -40, 312, 34, 17);
+    pill.strokeRoundedRect(-162, -40, 324, 34, 17);
 
     const title = this.add
       .text(0, -23, titleText, {
-        fontSize: '14px',
+        fontSize: '13.5px',
         fontStyle: 'bold',
         color: '#fff8e1',
         fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
@@ -359,6 +425,12 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private handleTapInput(): void {
+    // Allow quick skip of the 2s cooking animation after dish reveal (at 950ms)
+    if (this.mode === 'won' && this.canSkipCookingAnim && !this.victoryEmitted) {
+      this.finishVictoryFlow();
+      return;
+    }
+
     if (this.mode === 'ready') {
       this.mode = 'playing';
       this.readyBanner?.destroy();
@@ -397,7 +469,6 @@ export class PlayScene extends Phaser.Scene {
     }
 
     if (this.mode === 'respawn_ready') {
-      // Short anti-accidental-tap guard after crashing so player deliberately chooses when to fly
       if (this.respawnInputLockMs > 0) return;
 
       this.mode = 'playing';
@@ -420,6 +491,12 @@ export class PlayScene extends Phaser.Scene {
     this.spawnBreezePuff(PLAYER_X - 18, this.playerY + 4, 0xd8f3b2, 3);
   }
 
+  private getComboMultiplier(): number {
+    if (this.endlessCombo >= 6) return 3;
+    if (this.endlessCombo >= 3) return 2;
+    return 1;
+  }
+
   update(_time: number, deltaMs: number): void {
     const dt = Math.min(deltaMs / 1000, 0.05);
 
@@ -430,13 +507,11 @@ export class PlayScene extends Phaser.Scene {
     this.elapsedTime += dt;
     this.updateWeather(dt);
 
-    // Brief hit-stop beat while Bé Gạo shows the knocked-hat crash reaction
     if (this.mode === 'crashing') {
       this.player?.updateFlight(deltaMs, 0, this.elapsedTime, false);
       return;
     }
 
-    // Hover calmly at start OR after checkpoint respawn — zero gravity until player taps!
     if (this.mode === 'ready' || this.mode === 'respawn_ready') {
       if (this.respawnInputLockMs > 0) {
         this.respawnInputLockMs = Math.max(0, this.respawnInputLockMs - deltaMs);
@@ -451,14 +526,12 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
 
-    const speed = this.isEndless
-      ? Math.min(185, 122 + this.endlessScore * 1.1)
-      : this.currentLevel.scrollSpeed;
+    const tierParams = this.isEndless ? getEndlessTierParams(this.endlessScore) : null;
+    const speed = tierParams ? tierParams.scrollSpeed : this.currentLevel.scrollSpeed;
 
     this.scrollParallax(speed * dt);
-    this.updateWindGust();
+    this.updateWindGust(tierParams ? tierParams.allowWind : this.currentLevel.weatherEffect === 'wind');
 
-    // Update smooth leaf-gliding physics
     let gravity = PHYSICS.gravity;
     if (!this.isEndless && this.currentLevel.weatherEffect === 'rain') {
       gravity += PHYSICS.rainExtraGravity;
@@ -472,13 +545,11 @@ export class PlayScene extends Phaser.Scene {
     this.playerVy = Math.min(PHYSICS.maxFallSpeed, this.playerVy + (gravity + windForce) * dt);
     this.playerY += this.playerVy * dt;
 
-    // Gentle ceiling clamp
     if (this.playerY < 32) {
       this.playerY = 32;
       this.playerVy = Math.max(0, this.playerVy);
     }
 
-    // Invincibility timer & blink
     if (this.invincibilityTimer > 0) {
       this.invincibilityTimer = Math.max(0, this.invincibilityTimer - deltaMs);
       if (this.player) {
@@ -493,28 +564,25 @@ export class PlayScene extends Phaser.Scene {
       this.player.updateFlight(deltaMs, this.playerVy, this.elapsedTime, false);
     }
 
-    // Subtle soft trail
     this.trailCooldown -= dt;
     if (this.trailCooldown <= 0) {
       this.trailCooldown = 0.13;
-      this.spawnBreezePuff(PLAYER_X - 18, this.playerY + 4, 0xfff7dc, 1);
+      const trailColor = this.isEndless && this.getComboMultiplier() >= 2 ? 0xffd24c : 0xfff7dc;
+      this.spawnBreezePuff(PLAYER_X - 18, this.playerY + 4, trailColor, 1);
     }
 
-    // Ground collision
     if (this.playerY + PHYSICS.playerHitboxRadius >= PLAYABLE_HEIGHT) {
       this.handleCrash();
       return;
     }
 
-    // Spawn columns ONLY after traveling full columnSpacing (no early rush!)
-    const spacing = this.isEndless ? 285 : this.currentLevel.columnSpacing;
+    const spacing = tierParams ? tierParams.columnSpacing : this.currentLevel.columnSpacing;
     this.distanceSinceLastSpawn += speed * dt;
     if (this.distanceSinceLastSpawn >= spacing) {
       this.distanceSinceLastSpawn = 0;
       this.spawnObstacleAndTokens();
     }
 
-    // Update obstacles + collisions
     const obsWidth = getObstacleWidth();
     for (let i = this.obstacles.length - 1; i >= 0; i--) {
       const o = this.obstacles[i];
@@ -531,7 +599,7 @@ export class PlayScene extends Phaser.Scene {
       if (!o.passed && o.x + obsWidth / 2 < PLAYER_X) {
         o.passed = true;
         if (this.isEndless) {
-          this.addEndlessPoints(1);
+          this.addEndlessPoints(1, false);
         }
       }
 
@@ -547,7 +615,6 @@ export class PlayScene extends Phaser.Scene {
       }
     }
 
-    // Update collectible tokens
     for (let i = this.tokens.length - 1; i >= 0; i--) {
       const t = this.tokens[i];
       t.x -= speed * dt;
@@ -603,23 +670,33 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
-  private updateWindGust(): void {
-    if (this.isEndless || this.currentLevel.weatherEffect !== 'wind') return;
+  private updateWindGust(allowWind: boolean): void {
+    if (!allowWind) {
+      if (this.windGustActive || this.lastWindNotice) {
+        this.windGustActive = false;
+        this.lastWindNotice = '';
+        this.emitHudState();
+      }
+      return;
+    }
+
     const cycle = this.elapsedTime % 9.5;
+    // 1-second telegraph before wind kicks in so it's always 100% fair!
+    const telegraph = cycle >= 4.8 && cycle < 5.8;
     const nowActive = cycle >= 5.8 && cycle <= 8.5;
+
+    if (telegraph && this.lastWindNotice !== '⚠️ Chuẩn bị có gió thổi!') {
+      this.windGustActive = false;
+      this.lastWindNotice = '⚠️ Chuẩn bị có gió thổi!';
+      this.emitHudState();
+      return;
+    }
+
     if (nowActive !== this.windGustActive) {
       this.windGustActive = nowActive;
       if (nowActive) {
         this.windDirection = Math.sin(this.elapsedTime) >= 0 ? -1 : 1;
-        const label =
-          this.currentLevel.id === 5
-            ? this.windDirection < 0
-              ? '💨 Gió Lào nâng lên!'
-              : '💨 Gió Lào đẩy xuống!'
-            : this.windDirection < 0
-              ? '💨 Gió sông Hoài nâng lên!'
-              : '💨 Gió sông Hoài thổi nhẹ!';
-        this.lastWindNotice = label;
+        this.lastWindNotice = this.windDirection < 0 ? '💨 Gió đang nâng lên!' : '💨 Gió đang đẩy nhẹ xuống!';
         this.emitHudState();
       } else {
         this.lastWindNotice = '';
@@ -630,13 +707,25 @@ export class PlayScene extends Phaser.Scene {
 
   private spawnObstacleAndTokens(): void {
     this.columnCounter += 1;
-    const gapHeight = this.isEndless ? Math.max(185, 225 - this.endlessScore * 0.6) : this.currentLevel.gapHeight;
+
+    // Hidden Dynamic Assistance in Story Mode: silently widen gap if player struggled >= 3 times
+    const storyAssistGap = !this.isEndless ? (this.mistakes >= 5 ? 22 : this.mistakes >= 3 ? 14 : 0) : 0;
+    const tierParams = this.isEndless ? getEndlessTierParams(this.endlessScore) : null;
+
+    const gapHeight = tierParams ? tierParams.gapHeight : this.currentLevel.gapHeight + storyAssistGap;
     const minCenter = 128 + gapHeight / 2;
     const maxCenter = PLAYABLE_HEIGHT - 96 - gapHeight / 2;
     const baseGapY = Phaser.Math.Between(Math.round(minCenter), Math.round(maxCenter));
 
-    const shouldMove = !this.isEndless && this.currentLevel.movingObstacles && this.columnCounter >= 2;
-    const moveAmplitude = shouldMove ? (this.currentLevel.id === 10 ? 32 : 26) : 0;
+    let moveAmplitude = 0;
+    if (tierParams) {
+      if (tierParams.movingChance > 0 && Math.random() < tierParams.movingChance) {
+        moveAmplitude = tierParams.tier >= 4 ? 32 : 24;
+      }
+    } else if (this.currentLevel.movingObstacles && this.columnCounter >= 2) {
+      moveAmplitude = this.currentLevel.id === 10 ? 32 : 26;
+    }
+
     const safeBaseGapY = Phaser.Math.Clamp(baseGapY, minCenter + moveAmplitude, maxCenter - moveAmplitude);
 
     const spawnX = GAME_WIDTH + 54;
@@ -656,8 +745,8 @@ export class PlayScene extends Phaser.Scene {
     this.redrawObstaclePair(pair);
     this.obstacles.push(pair);
 
-    if (this.isEndless) {
-      this.spawnEndlessToken(spawnX, safeBaseGapY);
+    if (this.isEndless && tierParams) {
+      this.spawnEndlessTokens(spawnX, safeBaseGapY, gapHeight, tierParams);
       return;
     }
 
@@ -674,10 +763,46 @@ export class PlayScene extends Phaser.Scene {
     this.spawnStoryTokens(spawnX, safeBaseGapY, gapHeight);
   }
 
-  private spawnEndlessToken(x: number, gapY: number): void {
+  private spawnEndlessTokens(
+    x: number,
+    gapY: number,
+    gapHeight: number,
+    tierParams: ReturnType<typeof getEndlessTierParams>
+  ): void {
     const randomLevel = LEVELS[Phaser.Math.Between(0, LEVELS.length - 1)];
     const ing = randomLevel.ingredients[Phaser.Math.Between(0, randomLevel.ingredients.length - 1)];
-    this.spawnToken(x, gapY, 'ingredient', ing);
+
+    // Tier 5: occasional +10pt Bonus Scroll at risky outer edge
+    if (tierParams.allowBonusScroll && this.columnCounter % 5 === 0) {
+      const edgeOffset = (Math.random() < 0.5 ? -1 : 1) * Math.min(58, gapHeight * 0.32);
+      this.spawnToken(x, gapY + edgeOffset, 'bonus_scroll');
+      return;
+    }
+
+    // Tier 2+: Risk-Reward Golden Specialty (+5pt) near gap edge + optional fair decoy on opposite side
+    const spawnGolden = tierParams.allowGolden && Math.random() < 0.34;
+    const spawnDecoy = tierParams.allowDecoys && Math.random() < 0.36;
+
+    const allDecoys = LEVELS.flatMap((l) => l.decoys);
+    const randomDecoy = allDecoys[Phaser.Math.Between(0, allDecoys.length - 1)];
+
+    if (spawnGolden && spawnDecoy && randomDecoy) {
+      const offset = Math.min(56, gapHeight * 0.3);
+      const topReward = Math.random() < 0.5;
+      this.spawnToken(x, topReward ? gapY - offset : gapY + offset, 'golden', ing);
+      this.spawnToken(x + 10, topReward ? gapY + offset : gapY - offset, 'decoy', undefined, randomDecoy);
+    } else if (spawnGolden) {
+      const offset = (Math.random() < 0.5 ? -1 : 1) * Math.min(54, gapHeight * 0.29);
+      this.spawnToken(x, gapY + offset, 'golden', ing);
+    } else if (spawnDecoy && randomDecoy) {
+      const offset = Math.min(50, gapHeight * 0.27);
+      const topIng = Math.random() < 0.5;
+      this.spawnToken(x, topIng ? gapY - offset * 0.65 : gapY + offset * 0.65, 'ingredient', ing);
+      this.spawnToken(x + 10, topIng ? gapY + offset : gapY - offset, 'decoy', undefined, randomDecoy);
+    } else {
+      const jitter = Phaser.Math.Between(-20, 20);
+      this.spawnToken(x, gapY + jitter, 'ingredient', ing);
+    }
   }
 
   private spawnStoryTokens(x: number, gapY: number, gapHeight: number): void {
@@ -685,13 +810,14 @@ export class PlayScene extends Phaser.Scene {
     const remaining = level.ingredients.filter((ing) => !this.collectedIds.includes(ing.id));
     if (remaining.length === 0) return;
 
+    const assistActive = this.mistakes >= 3;
     this.columnsSinceNeededItem += 1;
     const nextOrderedIng = remaining[0];
-    const shouldGuaranteeNeeded = this.columnsSinceNeededItem >= 2 || this.columnCounter === 1;
+    const shouldGuaranteeNeeded = assistActive || this.columnsSinceNeededItem >= 2 || this.columnCounter === 1;
 
     let chosenIng: IngredientItem | null = null;
     if (level.requireOrder) {
-      if (shouldGuaranteeNeeded || Math.random() < 0.68) {
+      if (shouldGuaranteeNeeded || Math.random() < 0.72) {
         chosenIng = nextOrderedIng;
         this.columnsSinceNeededItem = 0;
       } else if (remaining.length > 1) {
@@ -701,14 +827,15 @@ export class PlayScene extends Phaser.Scene {
         this.columnsSinceNeededItem = 0;
       }
     } else {
-      if (shouldGuaranteeNeeded || Math.random() < 0.8) {
+      if (shouldGuaranteeNeeded || Math.random() < 0.82) {
         chosenIng = remaining[Phaser.Math.Between(0, remaining.length - 1)];
         this.columnsSinceNeededItem = 0;
       }
     }
 
     const hasDecoys = level.decoys.length > 0;
-    const spawnDecoyThisColumn = hasDecoys && this.columnCounter >= 2 && Math.random() < 0.45;
+    const decoyChance = assistActive ? 0.25 : 0.45;
+    const spawnDecoyThisColumn = hasDecoys && this.columnCounter >= 2 && Math.random() < decoyChance;
 
     if (chosenIng && spawnDecoyThisColumn) {
       const offset = Math.min(54, gapHeight * 0.28);
@@ -732,20 +859,22 @@ export class PlayScene extends Phaser.Scene {
   private spawnToken(
     x: number,
     y: number,
-    kind: 'ingredient' | 'decoy' | 'recipe',
+    kind: TokenKind,
     ingredient?: IngredientItem,
     decoy?: DecoyItem
   ): void {
     const level = this.currentLevel;
     let container: Phaser.GameObjects.Container;
 
-    if (kind === 'recipe') {
-      container = createCollectibleToken(this, '📜', 'TRANG SỔ', 'recipe', '#ffd23f');
+    if (kind === 'recipe' || kind === 'bonus_scroll') {
+      container = createCollectibleToken(this, '📜', kind === 'bonus_scroll' ? '+10Đ' : 'TRANG SỔ', kind, '#ffd23f');
     } else if (kind === 'decoy' && decoy) {
       container = createCollectibleToken(this, decoy.emoji, decoy.name, 'decoy', '#ff5c5c');
+    } else if (kind === 'golden' && ingredient) {
+      container = createCollectibleToken(this, ingredient.emoji, '+5Đ', 'golden', '#ffd23f');
     } else if (ingredient) {
-      const orderIndex = level.requireOrder ? level.ingredients.findIndex((i) => i.id === ingredient.id) + 1 : undefined;
-      const isNext = level.requireOrder && level.ingredients[this.collectedIds.length]?.id === ingredient.id;
+      const orderIndex = !this.isEndless && level.requireOrder ? level.ingredients.findIndex((i) => i.id === ingredient.id) + 1 : undefined;
+      const isNext = !this.isEndless && level.requireOrder && level.ingredients[this.collectedIds.length]?.id === ingredient.id;
       container = createCollectibleToken(
         this,
         ingredient.emoji,
@@ -769,7 +898,7 @@ export class PlayScene extends Phaser.Scene {
       kind,
       ingredient,
       decoy,
-      radius: kind === 'recipe' ? 24 : 20,
+      radius: kind === 'recipe' || kind === 'bonus_scroll' ? 24 : 20,
       phase: Math.random() * Math.PI * 2,
       collected: false
     });
@@ -815,13 +944,48 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
 
+    if (token.kind === 'bonus_scroll') {
+      this.endlessCombo += 1;
+      this.endlessMaxCombo = Math.max(this.endlessMaxCombo, this.endlessCombo);
+      const mult = this.getComboMultiplier();
+      const gained = 10 * mult;
+      this.player?.playCollectPulse();
+      this.soundMgr.playRankUp();
+      this.spawnBreezePuff(token.x, token.y, 0xffe066, 18);
+      this.bridge.emitToast(`📜 Trang Sổ Thưởng! +${gained}đ${mult > 1 ? ` (Combo ×${mult})` : ''}`, 'good');
+      this.addEndlessPoints(gained, true);
+      return;
+    }
+
+    if (token.kind === 'golden' && token.ingredient) {
+      this.endlessCombo += 1;
+      this.endlessMaxCombo = Math.max(this.endlessMaxCombo, this.endlessCombo);
+      const mult = this.getComboMultiplier();
+      const gained = 5 * mult;
+      this.player?.playCollectPulse();
+      this.soundMgr.playCollect(this.endlessCombo + 2);
+      this.spawnBreezePuff(token.x, token.y, 0xffd23f, 14);
+      this.bridge.emitToast(`★ Đặc Sản Vàng! +${gained}đ${mult > 1 ? ` (🔥 ×${mult})` : ''}`, 'good');
+      this.addEndlessPoints(gained, true);
+      return;
+    }
+
     if (token.kind === 'decoy' && token.decoy) {
-      this.mistakes += 1;
       this.player?.playCrashPose();
       this.soundMgr.playDecoyHit();
       this.cameras.main.shake(170, 0.009);
       this.spawnBreezePuff(token.x, token.y, 0xff5252, 10);
 
+      if (this.isEndless) {
+        // Fair Endless penalty: resets combo & -2 points (never an instant cheap death!)
+        this.endlessCombo = 0;
+        this.endlessScore = Math.max(0, this.endlessScore - 2);
+        this.bridge.emitToast(`✕ Đụng đồ sai (${token.decoy.name})! -2đ & mất Combo`, 'bad');
+        this.emitHudState();
+        return;
+      }
+
+      this.mistakes += 1;
       if (this.collectedIds.length > 0) {
         this.collectedIds.pop();
         this.recipeSpawned = false;
@@ -835,11 +999,15 @@ export class PlayScene extends Phaser.Scene {
 
     if (token.kind === 'ingredient' && token.ingredient) {
       if (this.isEndless) {
+        this.endlessCombo += 1;
+        this.endlessMaxCombo = Math.max(this.endlessMaxCombo, this.endlessCombo);
+        const mult = this.getComboMultiplier();
+        const gained = 2 * mult;
         this.player?.playCollectPulse();
-        this.soundMgr.playCollect(this.endlessScore);
+        this.soundMgr.playCollect(this.endlessCombo);
         this.spawnBreezePuff(token.x, token.y, 0xffd24c, 8);
-        this.bridge.emitToast(`+3 điểm (${token.ingredient.shortName})`, 'good');
-        this.addEndlessPoints(3);
+        this.bridge.emitToast(`+${gained}đ (${token.ingredient.shortName})${mult > 1 ? ` 🔥×${mult}` : ''}`, 'good');
+        this.addEndlessPoints(gained, true);
         return;
       }
 
@@ -877,11 +1045,15 @@ export class PlayScene extends Phaser.Scene {
 
     if (this.isEndless) {
       this.mode = 'ended';
-      this.bridge.emitEndlessGameOver(this.endlessScore);
+      this.bridge.emitEndlessGameOver({
+        score: this.endlessScore,
+        maxCombo: this.endlessMaxCombo,
+        biomeLabel: this.currentEndlessBiomeLabel,
+        challengeBeaten: this.challengeBeaten
+      });
       return;
     }
 
-    // Freeze action briefly so player sees the impact clearly, then enter calm hover-to-resume state!
     this.mode = 'crashing';
     this.mistakes += 1;
     const prevCount = this.collectedIds.length;
@@ -896,13 +1068,11 @@ export class PlayScene extends Phaser.Scene {
     this.time.delayedCall(PHYSICS.crashPauseMs, () => {
       if (this.mode !== 'crashing') return;
 
-      // Clean the runway completely so resuming feels just like starting fresh at the checkpoint!
       this.clearObstaclesAndTokens();
       this.distanceSinceLastSpawn = 55;
       this.playerY = PLAYABLE_HEIGHT * 0.44;
       this.playerVy = 0;
 
-      // Reset Bé Gạo cleanly to center & restore happy ready posture
       this.player?.destroy();
       this.player = new BeGaoActor(this, PLAYER_X, this.playerY, !this.isEndless && this.currentLevel.id === 1);
       this.player.setDepth(30);
@@ -938,33 +1108,68 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
-  private addEndlessPoints(points: number): void {
+  private addEndlessPoints(points: number, _fromPickup: boolean): void {
     this.endlessScore += points;
+
+    // Check Friend Challenge beaten!
+    if (this.activeChallenge && !this.challengeBeaten && this.endlessScore > this.activeChallenge.targetScore) {
+      this.challengeBeaten = true;
+      this.soundMgr.playVictory();
+      this.spawnBreezePuff(PLAYER_X, this.playerY, 0xffe066, 24);
+      this.bridge.emitToast(
+        `🏆 ĐÃ ĐÁNH BẠI KỶ LỤC ${this.activeChallenge.targetScore}Đ CỦA ${this.activeChallenge.challengerName.toUpperCase()}!`,
+        'good'
+      );
+    }
+
+    // Check 5-Tier Sawtooth Milestone & Biome Transition!
+    const tierParams = getEndlessTierParams(this.endlessScore);
     const rank = getChefRank(this.endlessScore);
+    this.currentEndlessBiomeLabel = tierParams.biomeLabel;
+
+    let triggeredMilestone = false;
     if (rank.minScore > this.lastEndlessRankMin) {
       this.lastEndlessRankMin = rank.minScore;
+      triggeredMilestone = true;
       this.soundMgr.playRankUp();
-      this.spawnBreezePuff(PLAYER_X, this.playerY, 0xffe066, 16);
-      this.bridge.emitToast(`${rank.icon} Đạt danh hiệu: ${rank.title}!`, 'good');
+      this.spawnBreezePuff(PLAYER_X, this.playerY, 0xffe066, 18);
+      this.bridge.emitToast(`🎉 TẦNG ${tierParams.tier}: ${rank.icon} ${rank.title} · ${tierParams.biomeLabel}!`, 'good');
     }
+
+    if (tierParams.biomeLevelId !== this.currentEndlessBiomeId) {
+      this.currentEndlessBiomeId = tierParams.biomeLevelId;
+      // Sawtooth Breathing Window (~2.5 seconds of calm flight while biome shifts!)
+      this.distanceSinceLastSpawn = Math.min(this.distanceSinceLastSpawn, -175);
+      this.swapBiomeMidFlight(getLevelById(tierParams.biomeLevelId));
+      if (!triggeredMilestone) {
+        this.bridge.emitToast(`🌄 Sang vùng mới: ${tierParams.biomeLabel}!`, 'info');
+      }
+    }
+
     this.emitHudState();
+  }
+
+  private finishVictoryFlow(): void {
+    if (this.victoryEmitted) return;
+    this.victoryEmitted = true;
+    this.bridge.emitLevelComplete(this.currentLevel.id, this.mistakes);
   }
 
   /** 2-second sensory celebration: ingredients swirl into the pot with sizzle & steam, revealing the finished dish! */
   private playDishCookingCelebration(): void {
     this.player?.playCollectPulse();
     this.soundMgr.playCookingSizzle();
+    this.canSkipCookingAnim = false;
+    this.victoryEmitted = false;
 
     const cx = GAME_WIDTH / 2;
     const cy = PLAYABLE_HEIGHT * 0.46;
     const celebLayer = this.add.container(0, 0).setDepth(60);
 
-    // Warm hearth dim overlay
     const dim = this.add.rectangle(cx, PLAYABLE_HEIGHT / 2 + 38, GAME_WIDTH, PLAYABLE_HEIGHT + 90, 0x24130a, 0);
     celebLayer.add(dim);
     this.tweens.add({ targets: dim, alpha: 0.72, duration: 280 });
 
-    // Glowing hearth halo & ceramic bowl/pot base
     const halo = this.add.circle(cx, cy, 78, 0xffc84d, 0.25).setScale(0.3);
     const pot = this.add.circle(cx, cy, 56, 0xfff8e6, 0.96).setScale(0.2);
     pot.setStrokeStyle(5, 0xd99b26, 1);
@@ -973,7 +1178,6 @@ export class PlayScene extends Phaser.Scene {
     this.tweens.add({ targets: halo, scaleX: 1.35, scaleY: 1.35, duration: 680, ease: 'Sine.easeOut' });
     this.tweens.add({ targets: pot, scaleX: 1, scaleY: 1, duration: 360, ease: 'Back.easeOut' });
 
-    // Swirl all collected ingredients into the center pot
     const ings = this.currentLevel.ingredients;
     ings.forEach((ing, idx) => {
       const startAngle = (idx / ings.length) * Math.PI * 2 - Math.PI / 2;
@@ -1003,9 +1207,7 @@ export class PlayScene extends Phaser.Scene {
       });
     });
 
-    // At 680ms: steam rises + finished dish pops out with golden confetti!
     this.time.delayedCall(680, () => {
-      // Rising steam puffs
       for (let s = 0; s < 10; s++) {
         const puff = this.add.circle(cx + Phaser.Math.Between(-36, 36), cy - 10, Phaser.Math.Between(8, 16), 0xfff8eb, 0.55);
         celebLayer.add(puff);
@@ -1022,7 +1224,6 @@ export class PlayScene extends Phaser.Scene {
         });
       }
 
-      // Golden sparkles burst
       this.spawnBreezePuff(cx, cy, 0xffe066, 22);
 
       const dishIcon = this.add
@@ -1058,16 +1259,29 @@ export class PlayScene extends Phaser.Scene {
         .setScale(0.6)
         .setAlpha(0);
 
-      celebLayer.add([dishIcon, doneTag, dishTitle]);
+      const skipHint = this.add
+        .text(cx, cy + 134, '(Chạm để mở Thẻ Món Ăn ngay)', {
+          fontSize: '11px',
+          color: '#f5e4bc',
+          fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+        })
+        .setOrigin(0.5)
+        .setAlpha(0);
+
+      celebLayer.add([dishIcon, doneTag, dishTitle, skipHint]);
 
       this.tweens.add({ targets: dishIcon, scaleX: 1, scaleY: 1, duration: 420, ease: 'Back.easeOut' });
       this.tweens.add({ targets: doneTag, alpha: 1, y: cy - 98, duration: 380, ease: 'Quad.easeOut' });
       this.tweens.add({ targets: dishTitle, alpha: 1, scaleX: 1, scaleY: 1, duration: 420, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: skipHint, alpha: 0.85, delay: 300, duration: 280 });
     });
 
-    // At 2050ms: open the Dish Postcard modal!
-    this.time.delayedCall(2050, () => {
-      this.bridge.emitLevelComplete(this.currentLevel.id, this.mistakes);
+    this.time.delayedCall(980, () => {
+      this.canSkipCookingAnim = true;
+    });
+
+    this.time.delayedCall(2150, () => {
+      this.finishVictoryFlow();
     });
   }
 
@@ -1082,6 +1296,12 @@ export class PlayScene extends Phaser.Scene {
       recipeSpawned: this.recipeSpawned,
       mistakes: this.mistakes,
       endlessScore: this.endlessScore,
+      endlessCombo: this.endlessCombo,
+      endlessMultiplier: this.getComboMultiplier(),
+      endlessBiomeLabel: this.currentEndlessBiomeLabel,
+      challengeTarget: this.activeChallenge?.targetScore,
+      challengeName: this.activeChallenge?.challengerName,
+      challengeBeaten: this.challengeBeaten,
       weatherNotice: this.lastWindNotice || undefined
     });
   }

@@ -119,5 +119,11 @@ export interface HudSnapshot {
   recipeSpawned: boolean;
   mistakes: number;
   endlessScore: number;
+  endlessCombo?: number;
+  endlessMultiplier?: number;
+  endlessBiomeLabel?: string;
+  challengeTarget?: number;
+  challengeName?: string;
+  challengeBeaten?: boolean;
   weatherNotice?: string;
 }

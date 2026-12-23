@@ -244,8 +244,13 @@ export async function exportDishPostcard(level: LevelConfig, stars: number): Pro
   );
 }
 
-/** Exports a crisp 1080x1080 Endless Mode Score & Chef Rank certificate PNG */
-export async function exportEndlessPostcard(score: number, bestScore: number): Promise<'shared' | 'downloaded'> {
+/** Exports a crisp 1080x1080 Endless Mode Score, Biome & Combo certificate PNG */
+export async function exportEndlessPostcard(
+  score: number,
+  bestScore: number,
+  maxCombo = 0,
+  biomeLabel = 'Miền Bắc · Hà Nội'
+): Promise<'shared' | 'downloaded'> {
   const rank = getChefRank(Math.max(score, bestScore));
   const W = 1080;
   const H = 1080;
@@ -271,20 +276,20 @@ export async function exportEndlessPostcard(score: number, bestScore: number): P
   ctx.textAlign = 'center';
   ctx.fillStyle = '#9e231b';
   ctx.font = '800 30px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  ctx.fillText('CHẾ ĐỘ BẾP VÔ TẬN · HÀNH TRÌNH VỊ VIỆT', W / 2, 118);
+  ctx.fillText('BẾP VÔ TẬN 5 TẦNG · HÀNH TRÌNH VỊ VIỆT', W / 2, 114);
 
-  drawBeGaoMiniature(ctx, W / 2, 300, 1.85);
+  drawBeGaoMiniature(ctx, W / 2, 286, 1.8);
 
   ctx.fillStyle = '#5c4637';
-  ctx.font = '700 28px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  ctx.fillText('DANH HIỆU ĐẠT ĐƯỢC', W / 2, 488);
+  ctx.font = '700 26px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.fillText('DANH HIỆU ĐẠT ĐƯỢC', W / 2, 466);
 
   ctx.fillStyle = '#9e231b';
   ctx.font = '800 54px "Playfair Display", Georgia, serif';
-  ctx.fillText(`${rank.icon} ${rank.title}`, W / 2, 558);
+  ctx.fillText(`${rank.icon} ${rank.title}`, W / 2, 534);
 
-  // Score box
-  drawRoundedRect(ctx, 140, 610, W - 280, 220, 24);
+  // Score & Combo box
+  drawRoundedRect(ctx, 110, 580, W - 220, 260, 24);
   ctx.fillStyle = 'rgba(255, 252, 245, 0.92)';
   ctx.fill();
   ctx.lineWidth = 3;
@@ -292,20 +297,24 @@ export async function exportEndlessPostcard(score: number, bestScore: number): P
   ctx.stroke();
 
   ctx.fillStyle = '#5c4637';
-  ctx.font = '700 24px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  ctx.fillText('ĐIỂM LẦN NÀY', W / 2 - 190, 675);
-  ctx.fillText('KỶ LỤC CAO NHẤT', W / 2 + 190, 675);
+  ctx.font = '700 23px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.fillText('ĐIỂM LẦN NÀY', W / 2 - 210, 638);
+  ctx.fillText('KỶ LỤC CAO NHẤT', W / 2 + 210, 638);
 
   ctx.fillStyle = '#9e231b';
   ctx.font = '800 84px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  ctx.fillText(`${score}`, W / 2 - 190, 775);
+  ctx.fillText(`${score}`, W / 2 - 210, 732);
 
   ctx.fillStyle = '#c48418';
-  ctx.fillText(`${bestScore}`, W / 2 + 190, 775);
+  ctx.fillText(`${bestScore}`, W / 2 + 210, 732);
+
+  ctx.fillStyle = '#5c4637';
+  ctx.font = '700 23px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.fillText(`🌄 Vùng đạt tới: ${biomeLabel}   ·   🔥 Chuỗi Combo: ${maxCombo}`, W / 2, 804);
 
   ctx.fillStyle = '#8a5f1e';
   ctx.font = '700 26px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  ctx.fillText('Bạn có vượt qua được kỷ lục này cùng Bé Gạo không?', W / 2, 955);
+  ctx.fillText('Bạn có vượt qua được kỷ lục này cùng Bé Gạo không?', W / 2, 956);
 
   return shareOrDownloadCanvas(
     canvas,

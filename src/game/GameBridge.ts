@@ -1,18 +1,26 @@
 import type { HudSnapshot } from '../types';
+import type { ChallengeInfo } from '../state/ChallengeManager';
 
 export type ToastKind = 'info' | 'good' | 'warn' | 'bad';
+
+export interface EndlessResult {
+  score: number;
+  maxCombo: number;
+  biomeLabel: string;
+  challengeBeaten: boolean;
+}
 
 export interface GameBridgeCallbacks {
   onHudUpdate: (snapshot: HudSnapshot) => void;
   onLevelComplete: (levelId: number, mistakes: number) => void;
-  onEndlessGameOver: (score: number) => void;
+  onEndlessGameOver: (result: EndlessResult) => void;
   onToast: (message: string, kind: ToastKind) => void;
 }
 
 export class GameBridge {
   private callbacks: GameBridgeCallbacks;
   private startLevelHandler?: (levelId: number, isFirstRun: boolean) => void;
-  private startEndlessHandler?: () => void;
+  private startEndlessHandler?: (challenge: ChallengeInfo | null) => void;
   private pauseHandler?: (paused: boolean) => void;
   private stopHandler?: () => void;
 
@@ -22,7 +30,7 @@ export class GameBridge {
 
   registerSceneHandlers(handlers: {
     startLevel: (levelId: number, isFirstRun: boolean) => void;
-    startEndless: () => void;
+    startEndless: (challenge: ChallengeInfo | null) => void;
     setPaused: (paused: boolean) => void;
     stopToIdle: () => void;
   }): void {
@@ -36,8 +44,8 @@ export class GameBridge {
     this.startLevelHandler?.(levelId, isFirstRun);
   }
 
-  startEndless(): void {
-    this.startEndlessHandler?.();
+  startEndless(challenge: ChallengeInfo | null = null): void {
+    this.startEndlessHandler?.(challenge);
   }
 
   setPaused(paused: boolean): void {
@@ -56,8 +64,8 @@ export class GameBridge {
     this.callbacks.onLevelComplete(levelId, mistakes);
   }
 
-  emitEndlessGameOver(score: number): void {
-    this.callbacks.onEndlessGameOver(score);
+  emitEndlessGameOver(result: EndlessResult): void {
+    this.callbacks.onEndlessGameOver(result);
   }
 
   emitToast(message: string, kind: ToastKind = 'info'): void {
