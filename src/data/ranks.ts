@@ -1,10 +1,14 @@
+import { getLang } from '../i18n';
+
 export interface ChefRank {
   tier: number;
   minScore: number;
   icon: string;
-  title: string;
-  regionName: string;
-  biomeLevelId: number; // Which LevelConfig's palette & obstacle style represents this tier
+  titleVi: string;
+  titleEn: string;
+  regionNameVi: string;
+  regionNameEn: string;
+  biomeLevelId: number;
   color: string;
 }
 
@@ -13,8 +17,10 @@ export const CHEF_RANKS: ChefRank[] = [
     tier: 1,
     minScore: 0,
     icon: '🌾',
-    title: 'Tập Sự Gian Bếp',
-    regionName: 'Miền Bắc',
+    titleVi: 'Tập Sự Gian Bếp',
+    titleEn: 'Kitchen Apprentice',
+    regionNameVi: 'Miền Bắc',
+    regionNameEn: 'North Vietnam',
     biomeLevelId: 1,
     color: '#4f7a44'
   },
@@ -22,8 +28,10 @@ export const CHEF_RANKS: ChefRank[] = [
     tier: 2,
     minScore: 10,
     icon: '🥉',
-    title: 'Phụ Bếp Làng Quê',
-    regionName: 'Miền Trung',
+    titleVi: 'Phụ Bếp Làng Quê',
+    titleEn: 'Village Sous-Chef',
+    regionNameVi: 'Miền Trung',
+    regionNameEn: 'Central Vietnam',
     biomeLevelId: 6,
     color: '#b87333'
   },
@@ -31,8 +39,10 @@ export const CHEF_RANKS: ChefRank[] = [
     tier: 3,
     minScore: 25,
     icon: '🥈',
-    title: 'Đầu Bếp Phố Cổ',
-    regionName: 'Sài Gòn',
+    titleVi: 'Đầu Bếp Phố Cổ',
+    titleEn: 'Old Quarter Chef',
+    regionNameVi: 'Sài Gòn',
+    regionNameEn: 'Saigon',
     biomeLevelId: 7,
     color: '#6b7e94'
   },
@@ -40,8 +50,10 @@ export const CHEF_RANKS: ChefRank[] = [
     tier: 4,
     minScore: 50,
     icon: '🥇',
-    title: 'Nghệ Nhân Ba Miền',
-    regionName: 'Miền Tây',
+    titleVi: 'Nghệ Nhân Ba Miền',
+    titleEn: 'Three-Region Artisan',
+    regionNameVi: 'Miền Tây',
+    regionNameEn: 'Mekong Delta',
     biomeLevelId: 10,
     color: '#d49b26'
   },
@@ -49,8 +61,10 @@ export const CHEF_RANKS: ChefRank[] = [
     tier: 5,
     minScore: 100,
     icon: '👑',
-    title: 'Vua Bếp Đất Việt',
-    regionName: 'Xuyên Việt',
+    titleVi: 'Vua Bếp Đất Việt',
+    titleEn: 'Master Chef of Vietnam',
+    regionNameVi: 'Xuyên Việt',
+    regionNameEn: 'All Vietnam',
     biomeLevelId: 3,
     color: '#b5332a'
   }
@@ -72,12 +86,16 @@ export interface EndlessTierParams {
 }
 
 const ROTATING_BIOMES = [
-  { levelId: 1, label: 'Hà Nội Phố Sớm' },
-  { levelId: 4, label: 'Cố Đô Huế' },
-  { levelId: 6, label: 'Đêm Hội An' },
-  { levelId: 7, label: 'Phố Thị Sài Gòn' },
-  { levelId: 10, label: 'Chợ Nổi Miền Tây' }
+  { levelId: 1, labelVi: 'Hà Nội Phố Sớm', labelEn: 'Hanoi Dawn' },
+  { levelId: 4, labelVi: 'Cố Đô Huế', labelEn: 'Imperial Huế' },
+  { levelId: 6, labelVi: 'Đêm Hội An', labelEn: 'Hội An Lanterns' },
+  { levelId: 7, labelVi: 'Phố Thị Sài Gòn', labelEn: 'Saigon Streets' },
+  { levelId: 10, labelVi: 'Chợ Nổi Miền Tây', labelEn: 'Mekong Market' }
 ];
+
+export function getRankTitle(rank: ChefRank): string {
+  return getLang() === 'en' ? rank.titleEn : rank.titleVi;
+}
 
 export function getChefRank(score: number): ChefRank {
   let current = CHEF_RANKS[0];
@@ -94,9 +112,9 @@ export function getNextChefRank(score: number): ChefRank | null {
   return null;
 }
 
-/** Sawtooth 5-tier Endless progression: gentle start -> rich mid-game -> skill-expressive endgame */
 export function getEndlessTierParams(score: number): EndlessTierParams {
   const rank = getChefRank(score);
+  const en = getLang() === 'en';
 
   if (score < 10) {
     const t = score / 10;
@@ -104,7 +122,7 @@ export function getEndlessTierParams(score: number): EndlessTierParams {
       tier: 1,
       rank,
       biomeLevelId: 1,
-      biomeLabel: 'Miền Bắc · Hà Nội',
+      biomeLabel: en ? 'North · Hanoi' : 'Miền Bắc · Hà Nội',
       scrollSpeed: 120 + t * 10,
       gapHeight: Math.round(230 - t * 10),
       columnSpacing: 295,
@@ -122,7 +140,7 @@ export function getEndlessTierParams(score: number): EndlessTierParams {
       tier: 2,
       rank,
       biomeLevelId: 6,
-      biomeLabel: 'Miền Trung · Hội An',
+      biomeLabel: en ? 'Central · Hội An' : 'Miền Trung · Hội An',
       scrollSpeed: 132 + t * 14,
       gapHeight: Math.round(215 - t * 10),
       columnSpacing: 285,
@@ -140,7 +158,7 @@ export function getEndlessTierParams(score: number): EndlessTierParams {
       tier: 3,
       rank,
       biomeLevelId: 7,
-      biomeLabel: 'Miền Nam · Sài Gòn',
+      biomeLabel: en ? 'South · Saigon' : 'Miền Nam · Sài Gòn',
       scrollSpeed: 148 + t * 16,
       gapHeight: Math.round(200 - t * 10),
       columnSpacing: 278,
@@ -158,7 +176,7 @@ export function getEndlessTierParams(score: number): EndlessTierParams {
       tier: 4,
       rank,
       biomeLevelId: 10,
-      biomeLabel: 'Miền Tây · Chợ Nổi',
+      biomeLabel: en ? 'Mekong Floating Market' : 'Miền Tây · Chợ Nổi',
       scrollSpeed: 166 + t * 16,
       gapHeight: Math.round(188 - t * 10),
       columnSpacing: 272,
@@ -170,7 +188,6 @@ export function getEndlessTierParams(score: number): EndlessTierParams {
     };
   }
 
-  // Tier 5 (100+): Infinite rotating Vietnam journey with gentle endless scaling & +10 bonus scrolls
   const over = score - 100;
   const biomeIdx = Math.floor(over / 30) % ROTATING_BIOMES.length;
   const biome = ROTATING_BIOMES[biomeIdx];
@@ -178,7 +195,7 @@ export function getEndlessTierParams(score: number): EndlessTierParams {
     tier: 5,
     rank,
     biomeLevelId: biome.levelId,
-    biomeLabel: `Xuyên Việt · ${biome.label}`,
+    biomeLabel: en ? `Grand Tour · ${biome.labelEn}` : `Xuyên Việt · ${biome.labelVi}`,
     scrollSpeed: Math.min(205, 184 + over * 0.3),
     gapHeight: Math.max(168, Math.round(176 - over * 0.12)),
     columnSpacing: 268,

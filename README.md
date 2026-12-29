@@ -1,12 +1,14 @@
-# Hành Trình Vị Việt (v1.0.0)
+# Hành Trình Vị Việt · Flavors of Vietnam (v1.1.0)
 
-Game hành động một chạm (*one-tap flyer*) kết hợp khám phá **10 món ăn đặc sản ba miền Việt Nam**, nguyên liệu, cách làm và lịch sử ẩm thực.
+Game hành động một chạm (*one-tap flyer*) song ngữ **Việt – Anh** kết hợp khám phá **10 món ăn đặc sản ba miền Việt Nam**, nguyên liệu, cách làm và lịch sử ẩm thực.
 
-## Điểm nổi bật bản phát hành v1.0.0
-- **10 màn chơi Bắc – Trung – Nam** với độ khó tăng dần: Phở Bò, Bún Chả, Bánh Đa Cua Hải Phòng, Bún Bò Huế (mưa + đồ sai), Mì Quảng (gió Lào), Cao Lầu Hội An, Cơm Tấm & Bánh Mì Sài Gòn (chướng ngại động), Gỏi Cuốn & Bánh Xèo Miền Tây (nhặt đúng thứ tự 1 → 5).
-- **10 tranh minh họa món ăn màu nước** thuần ẩm thực (`public/assets/dishes/`), xuất hiện xuyên suốt Bản đồ, Sổ Bếp, Hoạt cảnh nấu món 2 giây, Mâm Cơm Sum Họp và Bưu Thiếp PNG chia sẻ 1 chạm.
-- **Chế độ Bếp Vô Tận 5 Tầng** (*mở ngay sau Màn 1*): Đường cong Răng Cưa kèm nhịp thở 2.5 giây chuyển vùng xuyên Việt, Đặc Sản Vàng (`+5đ`), Combo `×2 / ×3`, 4 Danh Hiệu Bếp Việt và **Link Thách Đấu Bạn Bè (`?challenge=`)**.
-- **Web-first → Mobile**: Khung dọc `450×800` chơi mượt 1 tay, hỗ trợ PWA và tối ưu bundle tách riêng chunk `phaser`.
+## Điểm nổi bật bản phát hành v1.1.0
+- **Song ngữ Việt – Anh (`🇻🇳 VI / 🇬🇧 EN`)**: Chuyển đổi ngôn ngữ 1 chạm xuyên suốt giao diện, cả 10 thẻ công thức, HUD, chữ trên canvas, Link Thách Đấu và Bưu Thiếp PNG.
+- **5 Nhân vật dân gian Việt Nam**: *Bé Gạo*, *Cá Chép Đông Hồ*, *Chuồn Chuồn Tre*, *Đèn Lồng Hội An*, và *Chú Tễu Rối Nước* — giữ tư thế thẳng đứng sinh động, mở khóa qua Sao/Cột mốc hoặc **Xu Bếp (`🪙`)**.
+- **Nhiệm Vụ Ngày (3 Daily Quests)** + **Power-ups & Hồi sinh (Bếp Vô Tận)**: Khiên Nón Lá (`🛡️`), Nam Châm Hương Vị (`🧲`), và 1 lần Hồi sinh mỗi lượt bay (bằng Xu Bếp hoặc Rewarded Ad qua `PlatformSDK`).
+- **Nhạc nền ngũ cung 3 miền (BGM) tách biệt với SFX**: Tự động đổi giai điệu Bắc – Trung – Nam, tự động tắt tiếng & tạm dừng khi chuyển tab (`visibilitychange`).
+- **Sẵn sàng cho Web Portals**: Tích hợp sẵn `PlatformSDK` (CrazyGames / Poki / Web), loại bỏ hoàn toàn `window.prompt()` / `window.confirm()`, hỗ trợ đóng gói `.zip` 1 lệnh cho **itch.io**.
+- **10 tranh minh họa món ăn màu nước** thuần ẩm thực (`public/assets/dishes/`), **Bưu Thiếp PNG** tương thích tốt cả trên Zalo / Facebook WebView & iPhone/Android.
 
 ## Chạy thử trên máy & điện thoại
 ```bash
@@ -14,11 +16,14 @@ npm install
 npm run dev
 ```
 - Mở bản người chơi chuẩn: `http://localhost:5173/`
-- Mở chế độ QA / Thử nghiệm (mở khóa nhanh cả 10 màn): `http://localhost:5173/?dev=1`
-- Test lời thách đấu bạn bè: `http://localhost:5173/?challenge=15&from=Tan`
+- Mở chế độ QA / Thử nghiệm (mở khóa nhanh cả 10 màn & 5 nhân vật): `http://localhost:5173/?dev=1`
+- Test lời thách đấu bạn bè: `http://localhost:5173/?challenge=15&from=Chef`
 
-## Đóng gói Production (Cloudflare Pages / Vercel / Capacitor)
+## Đóng gói Production & itch.io
 ```bash
+# Build tĩnh cho Cloudflare Workers / Pages / Vercel
 npm run build
+
+# Đóng gói sẵn file hanh-trinh-vi-viet-itch.zip để tải thẳng lên itch.io
+npm run package:itch
 ```
-Thư mục `dist/` sẵn sàng triển khai tĩnh lên Cloudflare Pages (đã kèm `public/_headers` tối ưu cache & bảo mật) hoặc Vercel.

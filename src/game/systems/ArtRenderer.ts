@@ -5,7 +5,12 @@ import { GAME_WIDTH, GROUND_HEIGHT, PHYSICS, PLAYABLE_HEIGHT } from '../config';
 export function drawSkyAndBackdrop(
   scene: Phaser.Scene,
   level: LevelConfig
-): { farLayer: Phaser.GameObjects.Container; midLayer: Phaser.GameObjects.Container; groundTile: Phaser.GameObjects.Container } {
+): {
+  cloudLayer: Phaser.GameObjects.Container;
+  farLayer: Phaser.GameObjects.Container;
+  midLayer: Phaser.GameObjects.Container;
+  groundTile: Phaser.GameObjects.Container;
+} {
   const { palette, regionGroup } = level;
 
   // Vertical gradient sky drawn in bands
@@ -31,6 +36,26 @@ export function drawSkyAndBackdrop(
   sky.fillCircle(orbX, orbY, 36);
   sky.fillStyle(0xfff7dc, 0.85);
   sky.fillCircle(orbX, orbY, 22);
+
+  // Soft scrolling folk clouds layer
+  const cloudLayer = scene.add.container(0, 0).setDepth(0.5);
+  const cloudG = scene.add.graphics();
+  const cloudAlpha = level.id === 6 ? 0.12 : 0.24;
+  cloudG.fillStyle(0xfff7e6, cloudAlpha);
+  for (let rep = 0; rep < 2; rep++) {
+    const ox = rep * GAME_WIDTH;
+    const positions = [
+      { x: 75, y: 125, r: 24 },
+      { x: 245, y: 195, r: 20 },
+      { x: 380, y: 112, r: 22 }
+    ];
+    for (const c of positions) {
+      cloudG.fillCircle(ox + c.x, c.y, c.r);
+      cloudG.fillCircle(ox + c.x - c.r * 0.85, c.y + 6, c.r * 0.72);
+      cloudG.fillCircle(ox + c.x + c.r * 0.85, c.y + 5, c.r * 0.75);
+    }
+  }
+  cloudLayer.add(cloudG);
 
   // Far parallax layer (width = GAME_WIDTH * 2 for seamless loop)
   const farLayer = scene.add.container(0, 0).setDepth(1);
@@ -124,7 +149,7 @@ export function drawSkyAndBackdrop(
   }
   groundTile.add(gGround);
 
-  return { farLayer, midLayer, groundTile };
+  return { cloudLayer, farLayer, midLayer, groundTile };
 }
 
 export function drawObstacleColumn(
@@ -207,13 +232,42 @@ export function createCollectibleToken(
   scene: Phaser.Scene,
   emoji: string,
   label: string,
-  kind: 'ingredient' | 'decoy' | 'recipe' | 'golden' | 'bonus_scroll',
+  kind: 'ingredient' | 'decoy' | 'recipe' | 'golden' | 'bonus_scroll' | 'shield' | 'magnet',
   accentColor: string,
   orderBadge?: number,
   isHighlightedNext?: boolean
 ): Phaser.GameObjects.Container {
   const container = scene.add.container(0, 0);
   const g = scene.add.graphics();
+
+  if (kind === 'shield' || kind === 'magnet') {
+    const isShield = kind === 'shield';
+    const glow = isShield ? 0xffe066 : 0x56cfe1;
+    const border = isShield ? 0xd99b26 : 0x2a9d8f;
+    g.fillStyle(glow, 0.34);
+    g.fillCircle(0, 0, 29);
+    g.fillStyle(isShield ? 0xfff8dc : 0xe0fbfc, 0.98);
+    g.fillCircle(0, 0, 20);
+    g.lineStyle(3, border, 1);
+    g.strokeCircle(0, 0, 20);
+    container.add(g);
+
+    const icon = scene.add
+      .text(0, -1, isShield ? '🛡️' : '🧲', { fontSize: '21px', fontFamily: 'Segoe UI Emoji, Apple Color Emoji, sans-serif' })
+      .setOrigin(0.5);
+    const caption = scene.add
+      .text(0, 28, label, {
+        fontSize: '10.5px',
+        fontStyle: 'bold',
+        color: isShield ? '#ffe875' : '#90f1ef',
+        stroke: '#24140a',
+        strokeThickness: 3,
+        fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+      })
+      .setOrigin(0.5);
+    container.add([icon, caption]);
+    return container;
+  }
 
   if (kind === 'recipe' || kind === 'bonus_scroll') {
     // Radiant Golden Recipe Scroll (Story finish OR +10pt Tier 5 Endless Bonus!)

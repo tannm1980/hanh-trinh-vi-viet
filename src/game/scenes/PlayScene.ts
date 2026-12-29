@@ -1,12 +1,15 @@
 import Phaser from 'phaser';
 import { getLevelById, LEVELS } from '../../data/levels';
-import { getChefRank, getEndlessTierParams } from '../../data/ranks';
+import { getChefRank, getEndlessTierParams, getRankTitle } from '../../data/ranks';
+import { t } from '../../i18n';
+import { getLocalizedLevel } from '../../i18n/levelsEn';
+import { PlatformSDK } from '../../platform/PlatformSDK';
 import type { ChallengeInfo } from '../../state/ChallengeManager';
-import type { DecoyItem, IngredientItem, LevelConfig } from '../../types';
+import type { CharacterId, DecoyItem, IngredientItem, LevelConfig } from '../../types';
 import { GAME_WIDTH, PHYSICS, PLAYABLE_HEIGHT, PLAYER_X } from '../config';
 import type { GameBridge } from '../GameBridge';
 import { createCollectibleToken, drawObstacleColumn, drawSkyAndBackdrop, getObstacleWidth } from '../systems/ArtRenderer';
-import { BeGaoActor } from '../systems/BeGaoActor';
+import { PlayerActor } from '../systems/PlayerActor';
 import type { SoundManager } from '../systems/SoundManager';
 
 interface ObstaclePair {
@@ -22,7 +25,7 @@ interface ObstaclePair {
   passed: boolean;
 }
 
-type TokenKind = 'ingredient' | 'decoy' | 'recipe' | 'golden' | 'bonus_scroll';
+type TokenKind = 'ingredient' | 'decoy' | 'recipe' | 'golden' | 'bonus_scroll' | 'shield' | 'magnet';
 
 interface ActiveToken {
   container: Phaser.GameObjects.Container;
@@ -55,10 +58,11 @@ export class PlayScene extends Phaser.Scene {
   private modeBeforePause: SceneMode = 'playing';
   private isEndless = false;
   private currentLevel: LevelConfig = LEVELS[0];
+  private currentCharId: CharacterId = 'be_gao';
   private isFirstRunPractice = false;
 
   // World layers
-  private backdropRoot?: Phaser.GameObjects.Container;
+  private cloudLayer?: Phaser.GameObjects.Container;
   private farLayer?: Phaser.GameObjects.Container;
   private midLayer?: Phaser.GameObjects.Container;
   private groundTile?: Phaser.GameObjects.Container;
@@ -66,13 +70,18 @@ export class PlayScene extends Phaser.Scene {
   private practiceCue?: Phaser.GameObjects.Text;
   private activeMaskGfx?: Phaser.GameObjects.Graphics;
 
-  // Player state (Single iconic character: Bé Gạo)
-  private player?: BeGaoActor;
+  // Player state
+  private player?: PlayerActor;
   private playerY = PLAYABLE_HEIGHT * 0.45;
   private playerVy = 0;
   private invincibilityTimer = 0;
   private respawnInputLockMs = 0;
   private trailCooldown = 0;
+
+  // Power-ups & Second Chance (Endless Mode)
+  private hasShield = false;
+  private magnetTimerMs = 0;
+  private endlessRevivedOnce = false;
 
   // Gameplay entities
   private obstacles: ObstaclePair[] = [];
@@ -95,7 +104,7 @@ export class PlayScene extends Phaser.Scene {
   private endlessMaxCombo = 0;
   private lastEndlessRankMin = 0;
   private currentEndlessBiomeId = 1;
-  private currentEndlessBiomeLabel = 'Miền Bắc · Hà Nội';
+  private currentEndlessBiomeLabel = '';
   private activeChallenge: ChallengeInfo | null = null;
   private challengeBeaten = false;
 
@@ -122,8 +131,9 @@ export class PlayScene extends Phaser.Scene {
 
   create(): void {
     this.bridge.registerSceneHandlers({
-      startLevel: (levelId, isFirstRun) => this.setupRun(getLevelById(levelId), false, isFirstRun, null),
-      startEndless: (challenge) => this.setupRun(LEVELS[0], true, false, challenge),
+      startLevel: (levelId, charId, isFirstRun) => this.setupRun(getLocalizedLevel(getLevelById(levelId)), charId, false, isFirstRun, null),
+      startEndless: (charId, challenge) => this.setupRun(getLocalizedLevel(LEVELS[0]), charId, true, false, challenge),
+      reviveEndless: () => this.performEndlessRevive(),
       setPaused: (paused) => this.setPausedState(paused),
       stopToIdle: () => this.clearToIdle()
     });
@@ -171,7 +181,7 @@ export class PlayScene extends Phaser.Scene {
     this.activeMaskGfx?.destroy();
     this.activeMaskGfx = undefined;
 
-    this.backdropRoot = undefined;
+    this.cloudLayer = undefined;
     this.farLayer = undefined;
     this.midLayer = undefined;
     this.groundTile = undefined;
@@ -182,23 +192,22 @@ export class PlayScene extends Phaser.Scene {
   private renderBackdrop(level: LevelConfig): void {
     this.clearWorld();
     const layers = drawSkyAndBackdrop(this, level);
+    this.cloudLayer = layers.cloudLayer;
     this.farLayer = layers.farLayer;
     this.midLayer = layers.midLayer;
     this.groundTile = layers.groundTile;
     this.groundTile.setDepth(20);
   }
 
-  /** Smoothly swaps Endless Mode sky/parallax biome mid-flight without disturbing Bé Gạo! */
   private swapBiomeMidFlight(newLevel: LevelConfig): void {
     this.currentLevel = newLevel;
+    this.soundMgr.setBgmRegion(newLevel.regionGroup);
 
-    // Destroy old background layers (everything at depth < 10 and old groundTile)
+    this.cloudLayer?.destroy();
     this.farLayer?.destroy();
     this.midLayer?.destroy();
     this.groundTile?.destroy();
-    this.backdropRoot?.destroy();
 
-    // Remove previous sky graphics at depth 0
     this.children.list.slice().forEach((child) => {
       if (child instanceof Phaser.GameObjects.Graphics && child.depth === 0) {
         child.destroy();
@@ -206,18 +215,17 @@ export class PlayScene extends Phaser.Scene {
     });
 
     const layers = drawSkyAndBackdrop(this, newLevel);
+    this.cloudLayer = layers.cloudLayer;
     this.farLayer = layers.farLayer;
     this.midLayer = layers.midLayer;
     this.groundTile = layers.groundTile;
     this.groundTile.setDepth(20);
 
-    // Refresh weather particles for new biome
     this.weatherDrops.forEach((w) => w.gfx.destroy());
     this.weatherDrops = [];
     this.initWeatherParticles(newLevel);
 
-    // Soft golden transition flash
-    const flash = this.add.rectangle(GAME_WIDTH / 2, PLAYABLE_HEIGHT / 2, GAME_WIDTH, PLAYABLE_HEIGHT, 0xffe8a3, 0.38).setDepth(55);
+    const flash = this.add.rectangle(GAME_WIDTH / 2, PLAYABLE_HEIGHT / 2, GAME_WIDTH, PLAYABLE_HEIGHT, 0xffe8a3, 0.36).setDepth(55);
     this.tweens.add({
       targets: flash,
       alpha: 0,
@@ -229,6 +237,8 @@ export class PlayScene extends Phaser.Scene {
 
   private clearToIdle(): void {
     this.mode = 'idle';
+    this.soundMgr.stopBgm();
+    PlatformSDK.gameplayStop();
     this.renderBackdrop(this.currentLevel);
   }
 
@@ -236,13 +246,22 @@ export class PlayScene extends Phaser.Scene {
     if (paused && (this.mode === 'playing' || this.mode === 'ready' || this.mode === 'respawn_ready')) {
       this.modeBeforePause = this.mode;
       this.mode = 'paused';
+      PlatformSDK.gameplayStop();
     } else if (!paused && this.mode === 'paused') {
       this.mode = this.modeBeforePause;
+      if (this.mode === 'playing') PlatformSDK.gameplayStart();
     }
   }
 
-  private setupRun(level: LevelConfig, isEndless: boolean, isFirstRun: boolean, challenge: ChallengeInfo | null): void {
+  private setupRun(
+    level: LevelConfig,
+    charId: CharacterId,
+    isEndless: boolean,
+    isFirstRun: boolean,
+    challenge: ChallengeInfo | null
+  ): void {
     this.currentLevel = level;
+    this.currentCharId = charId;
     this.isEndless = isEndless;
     this.isFirstRunPractice = isFirstRun && !isEndless;
 
@@ -252,12 +271,16 @@ export class PlayScene extends Phaser.Scene {
     this.canSkipCookingAnim = false;
     this.victoryEmitted = false;
 
+    this.hasShield = false;
+    this.magnetTimerMs = 0;
+    this.endlessRevivedOnce = false;
+
     this.endlessScore = 0;
     this.endlessCombo = 0;
     this.endlessMaxCombo = 0;
     this.lastEndlessRankMin = 0;
     this.currentEndlessBiomeId = 1;
-    this.currentEndlessBiomeLabel = 'Miền Bắc · Hà Nội';
+    this.currentEndlessBiomeLabel = getEndlessTierParams(0).biomeLabel;
     this.activeChallenge = isEndless ? challenge : null;
     this.challengeBeaten = false;
 
@@ -275,31 +298,50 @@ export class PlayScene extends Phaser.Scene {
 
     this.playerY = PLAYABLE_HEIGHT * 0.44;
     this.playerVy = 0;
-    this.player = new BeGaoActor(this, PLAYER_X, this.playerY, !isEndless && level.id === 1);
+    this.player = new PlayerActor(this, PLAYER_X, this.playerY, charId, !isEndless && level.id === 1);
     this.player.setDepth(30);
 
     const endlessTitle = challenge
-      ? `⚔️ VƯỢT ${challenge.targetScore}Đ CỦA ${challenge.challengerName.toUpperCase()}!`
-      : '♾️ BẾP VÔ TẬN — CHẠM ĐỂ BAY!';
-    const endlessSubtitle = challenge
-      ? `Bay xuyên 5 tầng Bắc – Trung – Nam, gom Đặc Sản Vàng (+5đ) & Combo ×3 để đánh bại ${challenge.challengerName}!`
-      : '5 tầng xuyên Việt! Gom Đặc Sản Vàng (+5đ) & giữ chuỗi Combo ×2/×3 để bứt phá kỷ lục!';
+      ? t('canvasChallengeTitle', { score: challenge.targetScore, name: challenge.challengerName.toUpperCase() })
+      : t('canvasEndlessTitle');
+    const endlessSubtitle = challenge ? t('canvasChallengeSub') : t('canvasEndlessSub');
 
     this.readyBanner = this.createBanner(
-      this.isFirstRunPractice
-        ? '👆 CHẠM NHẸ ĐỂ BÉ GẠO VỖ CÁNH!'
-        : isEndless
-          ? endlessTitle
-          : '👆 CHẠM MÀN HÌNH ĐỂ BAY!',
-      this.isFirstRunPractice
-        ? 'Nhấn thả nhịp nhàng (hoặc phím Space) để giữ Bé Gạo bay giữa màn hình.\nCột đầu tiên đến rất chậm để bạn kịp làm quen!'
-        : isEndless
-          ? endlessSubtitle
-          : level.mechanicHint
+      this.isFirstRunPractice ? t('canvasTapFirst') : isEndless ? endlessTitle : t('canvasTapStart'),
+      this.isFirstRunPractice ? t('canvasTapFirstHint') : isEndless ? endlessSubtitle : level.mechanicHint
     );
     this.readyBanner.setDepth(40);
 
     this.mode = 'ready';
+    this.emitHudState();
+  }
+
+  /** Second Chance revive in Endless Mode: clears runway, keeps score & combo, enters safe hover */
+  private performEndlessRevive(): void {
+    if (!this.isEndless || this.mode !== 'ended') return;
+    this.endlessRevivedOnce = true;
+
+    this.clearObstaclesAndTokens();
+    this.distanceSinceLastSpawn = 45;
+    this.playerY = PLAYABLE_HEIGHT * 0.44;
+    this.playerVy = 0;
+    this.windGustActive = false;
+    this.lastWindNotice = '';
+
+    this.player?.destroy();
+    this.player = new PlayerActor(this, PLAYER_X, this.playerY, this.currentCharId, false);
+    this.player.setDepth(30);
+    this.player.setPowerupVisuals(this.hasShield, this.magnetTimerMs > 0);
+
+    this.readyBanner?.destroy();
+    this.readyBanner = this.createBanner(
+      t('canvasTapStart'),
+      t('reviveTitle')
+    );
+    this.readyBanner.setDepth(40);
+
+    this.respawnInputLockMs = 220;
+    this.mode = 'respawn_ready';
     this.emitHudState();
   }
 
@@ -435,7 +477,6 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private handleTapInput(): void {
-    // Allow quick skip of the 2s cooking animation after dish reveal (at 950ms)
     if (this.mode === 'won' && this.canSkipCookingAnim && !this.victoryEmitted) {
       this.finishVictoryFlow();
       return;
@@ -445,10 +486,12 @@ export class PlayScene extends Phaser.Scene {
       this.mode = 'playing';
       this.readyBanner?.destroy();
       this.readyBanner = undefined;
+      PlatformSDK.gameplayStart();
+      this.soundMgr.startBgm(this.currentLevel.regionGroup);
 
       if (this.isFirstRunPractice) {
         this.practiceCue = this.add
-          .text(GAME_WIDTH / 2, PLAYABLE_HEIGHT - 44, '✨ Tốt lắm! Chạm nhẹ đều tay để giữ Bé Gạo bay giữa khe nhé!', {
+          .text(GAME_WIDTH / 2, PLAYABLE_HEIGHT - 44, t('canvasPracticeCue'), {
             fontSize: '12px',
             fontStyle: 'bold',
             color: '#fff9e6',
@@ -485,6 +528,8 @@ export class PlayScene extends Phaser.Scene {
       this.readyBanner?.destroy();
       this.readyBanner = undefined;
       this.invincibilityTimer = PHYSICS.invincibilityMs;
+      PlatformSDK.gameplayStart();
+      this.soundMgr.startBgm(this.currentLevel.regionGroup);
       this.flap();
       return;
     }
@@ -505,6 +550,32 @@ export class PlayScene extends Phaser.Scene {
     if (this.endlessCombo >= 6) return 3;
     if (this.endlessCombo >= 3) return 2;
     return 1;
+  }
+
+  /** Portal-grade visual juice: crisp floating score/effect popup at pickup location */
+  private spawnFloatingText(x: number, y: number, text: string, color = '#ffe875'): void {
+    const label = this.add
+      .text(x, y - 10, text, {
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color,
+        stroke: '#2b150a',
+        strokeThickness: 4,
+        fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+      })
+      .setOrigin(0.5)
+      .setDepth(45);
+
+    this.tweens.add({
+      targets: label,
+      y: y - 56,
+      alpha: 0,
+      scaleX: 1.15,
+      scaleY: 1.15,
+      duration: 680,
+      ease: 'Cubic.easeOut',
+      onComplete: () => label.destroy()
+    });
   }
 
   update(_time: number, deltaMs: number): void {
@@ -534,6 +605,17 @@ export class PlayScene extends Phaser.Scene {
       }
       this.scrollParallax(34 * dt);
       return;
+    }
+
+    // Update Magnet timer
+    if (this.magnetTimerMs > 0) {
+      const prevSec = Math.ceil(this.magnetTimerMs / 1000);
+      this.magnetTimerMs = Math.max(0, this.magnetTimerMs - deltaMs);
+      const nextSec = Math.ceil(this.magnetTimerMs / 1000);
+      if (nextSec !== prevSec) {
+        this.player?.setPowerupVisuals(this.hasShield, this.magnetTimerMs > 0);
+        this.emitHudState();
+      }
     }
 
     const tierParams = this.isEndless ? getEndlessTierParams(this.endlessScore) : null;
@@ -582,8 +664,13 @@ export class PlayScene extends Phaser.Scene {
     }
 
     if (this.playerY + PHYSICS.playerHitboxRadius >= PLAYABLE_HEIGHT) {
-      this.handleCrash();
-      return;
+      if (this.tryConsumeShield()) {
+        this.playerY = PLAYABLE_HEIGHT - 44;
+        this.playerVy = -260;
+      } else {
+        this.handleCrash();
+        return;
+      }
     }
 
     const spacing = tierParams ? tierParams.columnSpacing : this.currentLevel.columnSpacing;
@@ -609,13 +696,15 @@ export class PlayScene extends Phaser.Scene {
       if (!o.passed && o.x + obsWidth / 2 < PLAYER_X) {
         o.passed = true;
         if (this.isEndless) {
-          this.addEndlessPoints(1, false);
+          this.addEndlessPoints(1);
         }
       }
 
       if (this.invincibilityTimer <= 0 && this.checkObstacleHit(o, obsWidth)) {
-        this.handleCrash();
-        return;
+        if (!this.tryConsumeShield()) {
+          this.handleCrash();
+          return;
+        }
       }
 
       if (o.x < -obsWidth - 30) {
@@ -626,29 +715,63 @@ export class PlayScene extends Phaser.Scene {
     }
 
     for (let i = this.tokens.length - 1; i >= 0; i--) {
-      const t = this.tokens[i];
-      t.x -= speed * dt;
-      t.y = t.baseY + Math.sin(this.elapsedTime * 3.4 + t.phase) * 7;
-      t.container.setPosition(t.x, t.y);
+      const tkn = this.tokens[i];
+      tkn.x -= speed * dt;
 
-      if (!t.collected) {
-        const dx = t.x - PLAYER_X;
-        const dy = t.y - this.playerY;
-        const hitDist = t.radius + PHYSICS.playerHitboxRadius + 6;
+      // Magnet pulls safe helpful tokens smoothly toward player (never pulls decoys!)
+      const isMagnetEligible =
+        this.magnetTimerMs > 0 &&
+        (tkn.kind === 'ingredient' || tkn.kind === 'golden' || tkn.kind === 'bonus_scroll');
+      if (isMagnetEligible && !tkn.collected) {
+        const dx = PLAYER_X - tkn.x;
+        const dy = this.playerY - tkn.baseY;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 190 && dist > 1) {
+          const pull = 320 * dt;
+          tkn.x += (dx / dist) * pull;
+          tkn.baseY += (dy / dist) * pull;
+        }
+      }
+
+      tkn.y = tkn.baseY + Math.sin(this.elapsedTime * 3.4 + tkn.phase) * 7;
+      tkn.container.setPosition(tkn.x, tkn.y);
+
+      if (!tkn.collected) {
+        const dx = tkn.x - PLAYER_X;
+        const dy = tkn.y - this.playerY;
+        const hitDist = tkn.radius + PHYSICS.playerHitboxRadius + 6;
         if (dx * dx + dy * dy <= hitDist * hitDist) {
-          this.handleTokenCollect(t);
+          this.handleTokenCollect(tkn);
           if (this.mode !== 'playing') return;
         }
       }
 
-      if (t.collected || t.x < -60) {
-        t.container.destroy();
+      if (tkn.collected || tkn.x < -60) {
+        tkn.container.destroy();
         this.tokens.splice(i, 1);
       }
     }
   }
 
+  private tryConsumeShield(): boolean {
+    if (!this.hasShield) return false;
+    this.hasShield = false;
+    this.invincibilityTimer = 1550;
+    this.player?.setPowerupVisuals(false, this.magnetTimerMs > 0);
+    this.soundMgr.playShieldBreak();
+    this.cameras.main.shake(140, 0.008);
+    this.spawnBreezePuff(PLAYER_X, this.playerY, 0xffe066, 18);
+    this.spawnFloatingText(PLAYER_X, this.playerY, '🛡️!', '#ffe875');
+    this.bridge.emitToast(t('toastShieldSaved'), 'good');
+    this.emitHudState();
+    return true;
+  }
+
   private scrollParallax(dx: number): void {
+    if (this.cloudLayer) {
+      this.cloudLayer.x -= dx * 0.1;
+      if (this.cloudLayer.x <= -GAME_WIDTH) this.cloudLayer.x += GAME_WIDTH;
+    }
     if (this.farLayer) {
       this.farLayer.x -= dx * 0.22;
       if (this.farLayer.x <= -GAME_WIDTH) this.farLayer.x += GAME_WIDTH;
@@ -691,13 +814,12 @@ export class PlayScene extends Phaser.Scene {
     }
 
     const cycle = this.elapsedTime % 9.5;
-    // 1-second telegraph before wind kicks in so it's always 100% fair!
     const telegraph = cycle >= 4.8 && cycle < 5.8;
     const nowActive = cycle >= 5.8 && cycle <= 8.5;
 
-    if (telegraph && this.lastWindNotice !== '⚠️ Chuẩn bị có gió thổi!') {
+    if (telegraph && this.lastWindNotice !== t('toastWindSoon')) {
       this.windGustActive = false;
-      this.lastWindNotice = '⚠️ Chuẩn bị có gió thổi!';
+      this.lastWindNotice = t('toastWindSoon');
       this.emitHudState();
       return;
     }
@@ -706,7 +828,7 @@ export class PlayScene extends Phaser.Scene {
       this.windGustActive = nowActive;
       if (nowActive) {
         this.windDirection = Math.sin(this.elapsedTime) >= 0 ? -1 : 1;
-        this.lastWindNotice = this.windDirection < 0 ? '💨 Gió đang nâng lên!' : '💨 Gió đang đẩy nhẹ xuống!';
+        this.lastWindNotice = this.windDirection < 0 ? t('toastWindUp') : t('toastWindDown');
         this.emitHudState();
       } else {
         this.lastWindNotice = '';
@@ -718,7 +840,6 @@ export class PlayScene extends Phaser.Scene {
   private spawnObstacleAndTokens(): void {
     this.columnCounter += 1;
 
-    // Hidden Dynamic Assistance in Story Mode: silently widen gap if player struggled >= 3 times
     const storyAssistGap = !this.isEndless ? (this.mistakes >= 5 ? 22 : this.mistakes >= 3 ? 14 : 0) : 0;
     const tierParams = this.isEndless ? getEndlessTierParams(this.endlessScore) : null;
 
@@ -761,7 +882,7 @@ export class PlayScene extends Phaser.Scene {
     }
 
     if (this.collectedIds.length >= this.currentLevel.ingredients.length) {
-      const hasActiveRecipe = this.tokens.some((t) => t.kind === 'recipe' && !t.collected);
+      const hasActiveRecipe = this.tokens.some((tk) => tk.kind === 'recipe' && !tk.collected);
       if (!hasActiveRecipe) {
         this.recipeSpawned = true;
         this.spawnToken(spawnX, safeBaseGapY, 'recipe');
@@ -779,21 +900,26 @@ export class PlayScene extends Phaser.Scene {
     gapHeight: number,
     tierParams: ReturnType<typeof getEndlessTierParams>
   ): void {
-    const randomLevel = LEVELS[Phaser.Math.Between(0, LEVELS.length - 1)];
+    // Occasional Shield or Magnet power-up (starting around column 4)
+    if (this.columnCounter >= 4 && this.columnCounter % 7 === 0) {
+      const spawnShield = !this.hasShield && Math.random() < 0.55;
+      this.spawnToken(x, gapY, spawnShield ? 'shield' : 'magnet');
+      return;
+    }
+
+    const randomLevel = getLocalizedLevel(LEVELS[Phaser.Math.Between(0, LEVELS.length - 1)]);
     const ing = randomLevel.ingredients[Phaser.Math.Between(0, randomLevel.ingredients.length - 1)];
 
-    // Tier 5: occasional +10pt Bonus Scroll at risky outer edge
     if (tierParams.allowBonusScroll && this.columnCounter % 5 === 0) {
       const edgeOffset = (Math.random() < 0.5 ? -1 : 1) * Math.min(58, gapHeight * 0.32);
       this.spawnToken(x, gapY + edgeOffset, 'bonus_scroll');
       return;
     }
 
-    // Tier 2+: Risk-Reward Golden Specialty (+5pt) near gap edge + optional fair decoy on opposite side
     const spawnGolden = tierParams.allowGolden && Math.random() < 0.34;
     const spawnDecoy = tierParams.allowDecoys && Math.random() < 0.36;
 
-    const allDecoys = LEVELS.flatMap((l) => l.decoys);
+    const allDecoys = LEVELS.flatMap((l) => getLocalizedLevel(l).decoys);
     const randomDecoy = allDecoys[Phaser.Math.Between(0, allDecoys.length - 1)];
 
     if (spawnGolden && spawnDecoy && randomDecoy) {
@@ -876,12 +1002,16 @@ export class PlayScene extends Phaser.Scene {
     const level = this.currentLevel;
     let container: Phaser.GameObjects.Container;
 
-    if (kind === 'recipe' || kind === 'bonus_scroll') {
-      container = createCollectibleToken(this, '📜', kind === 'bonus_scroll' ? '+10Đ' : 'TRANG SỔ', kind, '#ffd23f');
+    if (kind === 'shield') {
+      container = createCollectibleToken(this, '🛡️', t('hudShieldChip').replace('🛡️ ', ''), 'shield', '#ffe066');
+    } else if (kind === 'magnet') {
+      container = createCollectibleToken(this, '🧲', t('hudMagnetChip').replace('🧲 ', ''), 'magnet', '#56cfe1');
+    } else if (kind === 'recipe' || kind === 'bonus_scroll') {
+      container = createCollectibleToken(this, '📜', kind === 'bonus_scroll' ? '+10' : t('canvasScrollLabel'), kind, '#ffd23f');
     } else if (kind === 'decoy' && decoy) {
       container = createCollectibleToken(this, decoy.emoji, decoy.name, 'decoy', '#ff5c5c');
     } else if (kind === 'golden' && ingredient) {
-      container = createCollectibleToken(this, ingredient.emoji, '+5Đ', 'golden', '#ffd23f');
+      container = createCollectibleToken(this, ingredient.emoji, '+5', 'golden', '#ffd23f');
     } else if (ingredient) {
       const orderIndex = !this.isEndless && level.requireOrder ? level.ingredients.findIndex((i) => i.id === ingredient.id) + 1 : undefined;
       const isNext = !this.isEndless && level.requireOrder && level.ingredients[this.collectedIds.length]?.id === ingredient.id;
@@ -948,8 +1078,34 @@ export class PlayScene extends Phaser.Scene {
   private handleTokenCollect(token: ActiveToken): void {
     token.collected = true;
 
+    if (token.kind === 'shield') {
+      this.hasShield = true;
+      this.player?.setPowerupVisuals(true, this.magnetTimerMs > 0);
+      this.player?.playCollectPulse();
+      this.soundMgr.playPowerup();
+      this.spawnBreezePuff(token.x, token.y, 0xffe066, 14);
+      this.spawnFloatingText(token.x, token.y, '🛡️ +1', '#ffe875');
+      this.bridge.emitToast(t('toastGotShield'), 'good');
+      this.emitHudState();
+      return;
+    }
+
+    if (token.kind === 'magnet') {
+      this.magnetTimerMs = 6000;
+      this.player?.setPowerupVisuals(this.hasShield, true);
+      this.player?.playCollectPulse();
+      this.soundMgr.playPowerup();
+      this.spawnBreezePuff(token.x, token.y, 0x72efdd, 14);
+      this.spawnFloatingText(token.x, token.y, '🧲 6s', '#90f1ef');
+      this.bridge.emitToast(t('toastGotMagnet'), 'good');
+      this.emitHudState();
+      return;
+    }
+
     if (token.kind === 'recipe') {
       this.mode = 'won';
+      PlatformSDK.gameplayStop();
+      PlatformSDK.happyTime();
       this.playDishCookingCelebration();
       return;
     }
@@ -962,8 +1118,9 @@ export class PlayScene extends Phaser.Scene {
       this.player?.playCollectPulse();
       this.soundMgr.playRankUp();
       this.spawnBreezePuff(token.x, token.y, 0xffe066, 18);
-      this.bridge.emitToast(`📜 Trang Sổ Thưởng! +${gained}đ${mult > 1 ? ` (Combo ×${mult})` : ''}`, 'good');
-      this.addEndlessPoints(gained, true);
+      this.spawnFloatingText(token.x, token.y, `+${gained}${mult > 1 ? ` ×${mult}` : ''}`, '#ffe875');
+      this.bridge.emitIngredientCollected();
+      this.addEndlessPoints(gained);
       return;
     }
 
@@ -975,8 +1132,9 @@ export class PlayScene extends Phaser.Scene {
       this.player?.playCollectPulse();
       this.soundMgr.playCollect(this.endlessCombo + 2);
       this.spawnBreezePuff(token.x, token.y, 0xffd23f, 14);
-      this.bridge.emitToast(`★ Đặc Sản Vàng! +${gained}đ${mult > 1 ? ` (🔥 ×${mult})` : ''}`, 'good');
-      this.addEndlessPoints(gained, true);
+      this.spawnFloatingText(token.x, token.y, `★ +${gained}${mult > 1 ? ` ×${mult}` : ''}`, '#ffe875');
+      this.bridge.emitIngredientCollected();
+      this.addEndlessPoints(gained);
       return;
     }
 
@@ -985,12 +1143,12 @@ export class PlayScene extends Phaser.Scene {
       this.soundMgr.playDecoyHit();
       this.cameras.main.shake(170, 0.009);
       this.spawnBreezePuff(token.x, token.y, 0xff5252, 10);
+      this.spawnFloatingText(token.x, token.y, this.isEndless ? '-2' : '-1', '#ff8585');
 
       if (this.isEndless) {
-        // Fair Endless penalty: resets combo & -2 points (never an instant cheap death!)
         this.endlessCombo = 0;
         this.endlessScore = Math.max(0, this.endlessScore - 2);
-        this.bridge.emitToast(`✕ Đụng đồ sai (${token.decoy.name})! -2đ & mất Combo`, 'bad');
+        this.bridge.emitToast(t('toastDecoyEndless', { name: token.decoy.name }), 'bad');
         this.emitHudState();
         return;
       }
@@ -999,7 +1157,7 @@ export class PlayScene extends Phaser.Scene {
       if (this.collectedIds.length > 0) {
         this.collectedIds.pop();
         this.recipeSpawned = false;
-        this.bridge.emitToast(`${token.decoy.joke} (-1 nguyên liệu)`, 'bad');
+        this.bridge.emitToast(`${token.decoy.joke} (-1)`, 'bad');
       } else {
         this.bridge.emitToast(token.decoy.joke, 'warn');
       }
@@ -1016,8 +1174,9 @@ export class PlayScene extends Phaser.Scene {
         this.player?.playCollectPulse();
         this.soundMgr.playCollect(this.endlessCombo);
         this.spawnBreezePuff(token.x, token.y, 0xffd24c, 8);
-        this.bridge.emitToast(`+${gained}đ (${token.ingredient.shortName})${mult > 1 ? ` 🔥×${mult}` : ''}`, 'good');
-        this.addEndlessPoints(gained, true);
+        this.spawnFloatingText(token.x, token.y, `+${gained}${mult > 1 ? ` ×${mult}` : ''}`, '#fff3b0');
+        this.bridge.emitIngredientCollected();
+        this.addEndlessPoints(gained);
         return;
       }
 
@@ -1025,7 +1184,7 @@ export class PlayScene extends Phaser.Scene {
         const expected = this.currentLevel.ingredients[this.collectedIds.length];
         if (expected && token.ingredient.id !== expected.id) {
           this.soundMgr.playDecoyHit();
-          this.bridge.emitToast(`Cần nhặt "${expected.name}" trước!`, 'warn');
+          this.bridge.emitToast(t('toastNeedOrder', { name: expected.name }), 'warn');
           return;
         }
       }
@@ -1035,12 +1194,14 @@ export class PlayScene extends Phaser.Scene {
         this.player?.playCollectPulse();
         this.soundMgr.playCollect(this.collectedIds.length - 1);
         this.spawnBreezePuff(token.x, token.y, 0xffd95c, 12);
+        this.spawnFloatingText(token.x, token.y, `✓ ${token.ingredient.shortName}`, '#b5f59c');
+        this.bridge.emitIngredientCollected();
 
         if (this.collectedIds.length >= this.currentLevel.ingredients.length) {
           this.soundMgr.playRecipeReady();
-          this.bridge.emitToast('📜 Đủ nguyên liệu! Hãy bay tới nhặt Trang Công Thức!', 'good');
+          this.bridge.emitToast(t('toastRecipeReady'), 'good');
         } else {
-          this.bridge.emitToast(`Đã nhặt: ${token.ingredient.name}`, 'good');
+          this.bridge.emitToast(t('toastCollected', { name: token.ingredient.name }), 'good');
         }
         this.emitHudState();
       }
@@ -1052,14 +1213,17 @@ export class PlayScene extends Phaser.Scene {
     this.player?.playCrashPose();
     this.cameras.main.shake(200, 0.011);
     this.spawnBreezePuff(PLAYER_X, this.playerY, 0xffd580, 12);
+    PlatformSDK.gameplayStop();
 
     if (this.isEndless) {
       this.mode = 'ended';
+      this.soundMgr.stopBgm();
       this.bridge.emitEndlessGameOver({
         score: this.endlessScore,
         maxCombo: this.endlessMaxCombo,
         biomeLabel: this.currentEndlessBiomeLabel,
-        challengeBeaten: this.challengeBeaten
+        challengeBeaten: this.challengeBeaten,
+        canOfferRevive: !this.endlessRevivedOnce && this.endlessScore >= 10
       });
       return;
     }
@@ -1084,14 +1248,14 @@ export class PlayScene extends Phaser.Scene {
       this.playerVy = 0;
 
       this.player?.destroy();
-      this.player = new BeGaoActor(this, PLAYER_X, this.playerY, !this.isEndless && this.currentLevel.id === 1);
+      this.player = new PlayerActor(this, PLAYER_X, this.playerY, this.currentCharId, !this.isEndless && this.currentLevel.id === 1);
       this.player.setDepth(30);
 
       const total = this.currentLevel.ingredients.length;
       this.readyBanner?.destroy();
       this.readyBanner = this.createBanner(
-        '🔄 QUAY LẠI MỐC — CHẠM ĐỂ BAY TIẾP!',
-        `Giữ lại ${keptCount}/${total} nguyên liệu đã nhặt.\nBé Gạo đang lơ lửng an toàn — chạm khi bạn đã sẵn sàng!`
+        t('canvasRespawnTitle'),
+        t('canvasRespawnSub', { kept: keptCount, total })
       );
       this.readyBanner.setDepth(40);
 
@@ -1118,21 +1282,23 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
-  private addEndlessPoints(points: number, _fromPickup: boolean): void {
+  private addEndlessPoints(points: number): void {
     this.endlessScore += points;
 
-    // Check Friend Challenge beaten!
     if (this.activeChallenge && !this.challengeBeaten && this.endlessScore > this.activeChallenge.targetScore) {
       this.challengeBeaten = true;
+      PlatformSDK.happyTime();
       this.soundMgr.playVictory();
       this.spawnBreezePuff(PLAYER_X, this.playerY, 0xffe066, 24);
       this.bridge.emitToast(
-        `🏆 ĐÃ ĐÁNH BẠI KỶ LỤC ${this.activeChallenge.targetScore}Đ CỦA ${this.activeChallenge.challengerName.toUpperCase()}!`,
+        t('toastBeatChallenge', {
+          score: this.activeChallenge.targetScore,
+          name: this.activeChallenge.challengerName.toUpperCase()
+        }),
         'good'
       );
     }
 
-    // Check 5-Tier Sawtooth Milestone & Biome Transition!
     const tierParams = getEndlessTierParams(this.endlessScore);
     const rank = getChefRank(this.endlessScore);
     this.currentEndlessBiomeLabel = tierParams.biomeLabel;
@@ -1143,16 +1309,23 @@ export class PlayScene extends Phaser.Scene {
       triggeredMilestone = true;
       this.soundMgr.playRankUp();
       this.spawnBreezePuff(PLAYER_X, this.playerY, 0xffe066, 18);
-      this.bridge.emitToast(`🎉 TẦNG ${tierParams.tier}: ${rank.icon} ${rank.title} · ${tierParams.biomeLabel}!`, 'good');
+      this.bridge.emitToast(
+        t('toastTierUp', {
+          tier: tierParams.tier,
+          icon: rank.icon,
+          title: getRankTitle(rank),
+          biome: tierParams.biomeLabel
+        }),
+        'good'
+      );
     }
 
     if (tierParams.biomeLevelId !== this.currentEndlessBiomeId) {
       this.currentEndlessBiomeId = tierParams.biomeLevelId;
-      // Sawtooth Breathing Window (~2.5 seconds of calm flight while biome shifts!)
       this.distanceSinceLastSpawn = Math.min(this.distanceSinceLastSpawn, -175);
-      this.swapBiomeMidFlight(getLevelById(tierParams.biomeLevelId));
+      this.swapBiomeMidFlight(getLocalizedLevel(getLevelById(tierParams.biomeLevelId)));
       if (!triggeredMilestone) {
-        this.bridge.emitToast(`🌄 Sang vùng mới: ${tierParams.biomeLabel}!`, 'info');
+        this.bridge.emitToast(t('toastNewBiome', { biome: tierParams.biomeLabel }), 'info');
       }
     }
 
@@ -1162,12 +1335,13 @@ export class PlayScene extends Phaser.Scene {
   private finishVictoryFlow(): void {
     if (this.victoryEmitted) return;
     this.victoryEmitted = true;
+    this.soundMgr.stopBgm();
     this.bridge.emitLevelComplete(this.currentLevel.id, this.mistakes);
   }
 
-  /** 2-second sensory celebration: ingredients swirl into the pot with sizzle & steam, revealing the finished dish! */
   private playDishCookingCelebration(): void {
     this.player?.playCollectPulse();
+    this.soundMgr.stopBgm();
     this.soundMgr.playCookingSizzle();
     this.canSkipCookingAnim = false;
     this.victoryEmitted = false;
@@ -1237,7 +1411,6 @@ export class PlayScene extends Phaser.Scene {
       this.spawnBreezePuff(cx, cy, 0xffe066, 22);
 
       const dishKey = `dish_${this.currentLevel.id}`;
-      let dishVisual: Phaser.GameObjects.GameObject;
       if (this.textures.exists(dishKey)) {
         const img = this.add.image(cx, cy, dishKey).setDisplaySize(134, 134).setScale(0.1);
         this.activeMaskGfx?.destroy();
@@ -1256,7 +1429,6 @@ export class PlayScene extends Phaser.Scene {
           duration: 420,
           ease: 'Back.easeOut'
         });
-        dishVisual = img;
       } else {
         const icon = this.add
           .text(cx, cy, this.currentLevel.dishEmoji, {
@@ -1267,12 +1439,10 @@ export class PlayScene extends Phaser.Scene {
           .setScale(0.1);
         celebLayer.add(icon);
         this.tweens.add({ targets: icon, scaleX: 1, scaleY: 1, duration: 420, ease: 'Back.easeOut' });
-        dishVisual = icon;
       }
-      void dishVisual;
 
       const doneTag = this.add
-        .text(cx, cy - 98, '✨ ĐÃ NẤU XONG MÓN NGON! ✨', {
+        .text(cx, cy - 98, t('canvasCookDone'), {
           fontSize: '14px',
           fontStyle: 'bold',
           color: '#ffe285',
@@ -1297,7 +1467,7 @@ export class PlayScene extends Phaser.Scene {
         .setAlpha(0);
 
       const skipHint = this.add
-        .text(cx, cy + 138, '(Chạm để mở Thẻ Món Ăn ngay)', {
+        .text(cx, cy + 138, t('canvasCookSkip'), {
           fontSize: '11px',
           color: '#f5e4bc',
           fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
@@ -1335,6 +1505,8 @@ export class PlayScene extends Phaser.Scene {
       endlessCombo: this.endlessCombo,
       endlessMultiplier: this.getComboMultiplier(),
       endlessBiomeLabel: this.currentEndlessBiomeLabel,
+      hasShield: this.hasShield,
+      magnetSecLeft: Math.ceil(this.magnetTimerMs / 1000),
       challengeTarget: this.activeChallenge?.targetScore,
       challengeName: this.activeChallenge?.challengerName,
       challengeBeaten: this.challengeBeaten,

@@ -4,6 +4,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from './game/config';
 import { GameBridge } from './game/GameBridge';
 import { PlayScene } from './game/scenes/PlayScene';
 import { SoundManager } from './game/systems/SoundManager';
+import { setLang } from './i18n';
 import { SaveManager } from './state/SaveManager';
 import { AppUI } from './ui/AppUI';
 
@@ -16,18 +17,35 @@ if (!phaserRoot || !uiRoot || !toastRoot) {
 }
 
 const saveMgr = new SaveManager();
-const soundMgr = new SoundManager(saveMgr.getData().muted);
+setLang(saveMgr.getLang());
+
+const soundMgr = new SoundManager(saveMgr.getData().muted, saveMgr.getData().bgmMuted);
 
 let appUI: AppUI;
 
 const bridge = new GameBridge({
   onHudUpdate: (snapshot) => appUI.updateHud(snapshot),
   onLevelComplete: (levelId, mistakes) => appUI.onLevelComplete(levelId, mistakes),
-  onEndlessGameOver: (score) => appUI.onEndlessGameOver(score),
+  onEndlessGameOver: (result) => appUI.onEndlessGameOver(result),
+  onIngredientCollected: () => saveMgr.recordQuestProgress('collect_ingredients', 1, 'add'),
   onToast: (message, kind) => appUI.showToast(message, kind)
 });
 
 appUI = new AppUI(uiRoot, toastRoot, bridge, saveMgr, soundMgr);
+
+// Portal & mobile compliance: auto-mute and auto-pause when browser tab goes hidden
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    soundMgr.setTabHidden(true);
+    appUI.autoPauseOnHide();
+  } else {
+    soundMgr.setTabHidden(false);
+  }
+});
+
+window.addEventListener('pagehide', () => {
+  soundMgr.setTabHidden(true);
+});
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,

@@ -1,3 +1,5 @@
+import { getLang } from '../i18n';
+
 export interface ChallengeInfo {
   targetScore: number;
   challengerName: string;
@@ -28,7 +30,7 @@ export function parseChallengeFromUrl(): ChallengeInfo | null {
     const cleanName = sanitizeDisplayName(params.get('from') ?? '');
     return {
       targetScore,
-      challengerName: cleanName || 'Bạn bè'
+      challengerName: cleanName || (getLang() === 'en' ? 'Friend' : 'Bạn bè')
     };
   } catch {
     return null;
@@ -45,7 +47,7 @@ export function getSavedPlayerName(): string {
 
 export function savePlayerName(name: string): void {
   try {
-    localStorage.setItem(NAME_STORAGE_KEY, name.trim().slice(0, 24));
+    localStorage.setItem(NAME_STORAGE_KEY, sanitizeDisplayName(name));
   } catch {
     // ignore
   }
@@ -56,7 +58,7 @@ export function buildChallengeUrl(score: number, playerName: string): string {
   url.search = '';
   url.hash = '';
   url.searchParams.set('challenge', String(Math.max(1, Math.floor(score))));
-  const cleanName = playerName.trim().slice(0, 24);
+  const cleanName = sanitizeDisplayName(playerName);
   if (cleanName) {
     url.searchParams.set('from', cleanName);
   }
@@ -65,13 +67,19 @@ export function buildChallengeUrl(score: number, playerName: string): string {
 
 export async function shareOrCopyChallenge(score: number, playerName: string): Promise<'shared' | 'copied'> {
   const link = buildChallengeUrl(score, playerName);
-  const displayName = playerName.trim() || 'Mình';
-  const text = `⚔️ ${displayName} thách bạn vượt kỷ lục ${score} điểm trong Bếp Vô Tận — Hành Trình Vị Việt!`;
+  const en = getLang() === 'en';
+  const displayName = sanitizeDisplayName(playerName) || (en ? 'I' : 'Mình');
+  const title = en
+    ? `Beat ${score} pts — Flavors of Vietnam`
+    : `Thách đấu ${score} điểm — Hành Trình Vị Việt`;
+  const text = en
+    ? `⚔️ ${displayName} challenges you to beat ${score} pts in Endless Kitchen — Flavors of Vietnam!`
+    : `⚔️ ${displayName} thách bạn vượt kỷ lục ${score} điểm trong Bếp Vô Tận — Hành Trình Vị Việt!`;
 
   if (typeof navigator.share === 'function') {
     try {
       await navigator.share({
-        title: `Thách đấu ${score} điểm — Hành Trình Vị Việt`,
+        title,
         text,
         url: link
       });
@@ -86,7 +94,6 @@ export async function shareOrCopyChallenge(score: number, playerName: string): P
     return 'copied';
   }
 
-  // Legacy textarea fallback
   const ta = document.createElement('textarea');
   ta.value = `${text}\n${link}`;
   ta.style.position = 'fixed';

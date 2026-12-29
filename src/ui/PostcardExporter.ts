@@ -1,5 +1,8 @@
-import type { LevelConfig } from '../types';
-import { getChefRank } from '../data/ranks';
+import { getCharacterDef, getCharacterName } from '../data/characters';
+import { getChefRank, getRankTitle } from '../data/ranks';
+import { getLang } from '../i18n';
+import { getLocalizedLevel } from '../i18n/levelsEn';
+import type { CharacterId, LevelConfig } from '../types';
 
 export interface GeneratedPostcard {
   dataUrl: string;
@@ -9,13 +12,205 @@ export interface GeneratedPostcard {
   shareText: string;
 }
 
-function drawBeGaoMiniature(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale: number): void {
+function drawCharacterMiniature(
+  ctx: CanvasRenderingContext2D,
+  charId: CharacterId,
+  cx: number,
+  cy: number,
+  scale: number
+): void {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
+  if (charId === 'ca_chep') {
+    const tail = new Path2D('M-38 0 C-76 -38 -88 -26 -72 0 C-88 26 -76 38 -38 0 Z');
+    ctx.fillStyle = '#f5b83b';
+    ctx.fill(tail);
+    ctx.strokeStyle = '#853014';
+    ctx.lineWidth = 4;
+    ctx.stroke(tail);
+
+    ctx.beginPath();
+    ctx.ellipse(8, 0, 56, 38, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#d93b2b';
+    ctx.fill();
+    ctx.strokeStyle = '#5e1b12';
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fce29a';
+    ctx.lineWidth = 3.5;
+    ctx.stroke(new Path2D('M-24 -12 A14 14 0 0 1 -24 12 M-6 -16 A14 14 0 0 1 -6 16 M12 -14 A14 14 0 0 1 12 14'));
+
+    ctx.fillStyle = '#fffaf0';
+    ctx.beginPath();
+    ctx.arc(38, -8, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#5e1b12';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#26150c';
+    ctx.beginPath();
+    ctx.arc(41, -8, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(43, -10, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  if (charId === 'chuon_chuon') {
+    ctx.fillStyle = '#d9a452';
+    ctx.strokeStyle = '#5a3a1a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(-84, -7, 64, 14, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#d94330';
+    ctx.strokeStyle = '#4f1b14';
+    ctx.beginPath();
+    ctx.ellipse(-8, -36, 52, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f7ce5b';
+    ctx.beginPath();
+    ctx.ellipse(-8, -36, 26, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#4f9948';
+    ctx.strokeStyle = '#1e4d23';
+    ctx.beginPath();
+    ctx.ellipse(-6, 36, 48, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#438a49';
+    ctx.strokeStyle = '#224a24';
+    ctx.beginPath();
+    ctx.ellipse(14, 0, 42, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#f5d273';
+    ctx.strokeStyle = '#5a3a1a';
+    ctx.beginPath();
+    ctx.arc(52, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#2b190e';
+    ctx.beginPath();
+    ctx.arc(59, -5, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(61, -7, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  if (charId === 'den_long') {
+    ctx.strokeStyle = '#c92c24';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(0, 50);
+    ctx.lineTo(0, 82);
+    ctx.stroke();
+
+    ctx.fillStyle = '#d43126';
+    ctx.strokeStyle = '#661611';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 62, 52, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#f7cb59';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 32, 52, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#f2ba49';
+    ctx.strokeStyle = '#7a4c14';
+    ctx.beginPath();
+    ctx.roundRect(-24, -60, 48, 12, 4);
+    ctx.roundRect(-22, 46, 44, 11, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#2b190e';
+    ctx.beginPath();
+    ctx.arc(-18, -4, 6.5, 0, Math.PI * 2);
+    ctx.arc(18, -4, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(-16, -7, 2.3, 0, Math.PI * 2);
+    ctx.arc(20, -7, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#2b190e';
+    ctx.lineWidth = 4;
+    ctx.stroke(new Path2D('M-10 14 Q0 26 10 14'));
+    ctx.restore();
+    return;
+  }
+
+  if (charId === 'chu_teu') {
+    ctx.fillStyle = '#2b1d16';
+    ctx.strokeStyle = '#f2c14e';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(-34, -56, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(34, -56, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffe0bd';
+    ctx.strokeStyle = '#5c3620';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(0, -10, 50, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    const vest = new Path2D('M-38 32 Q0 56 38 32 L30 66 Q0 76 -30 66 Z');
+    ctx.fillStyle = '#c92e24';
+    ctx.fill(vest);
+    ctx.strokeStyle = '#661611';
+    ctx.lineWidth = 4;
+    ctx.stroke(vest);
+
+    ctx.fillStyle = '#ff8a75';
+    ctx.beginPath();
+    ctx.arc(-30, 4, 9, 0, Math.PI * 2);
+    ctx.arc(30, 4, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#26150c';
+    ctx.beginPath();
+    ctx.arc(-18, -14, 6.5, 0, Math.PI * 2);
+    ctx.arc(18, -14, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#5c2016';
+    ctx.lineWidth = 4;
+    ctx.stroke(new Path2D('M-15 8 Q0 26 15 8'));
+    ctx.restore();
+    return;
+  }
+
+  // Default: Bé Gạo
   const leaf = new Path2D('M-40 8C-95-5-100-45-92-52C-60-55-38-25-40 8Z');
   ctx.fillStyle = '#5fbf4a';
   ctx.fill(leaf);
@@ -199,7 +394,9 @@ export function triggerDirectDownload(postcard: GeneratedPostcard): void {
 }
 
 /** Generates a 1080x1080 Vietnamese Dish Postcard PNG ready for preview, share, or press-and-hold save */
-export async function generateDishPostcard(level: LevelConfig, stars: number): Promise<GeneratedPostcard> {
+export async function generateDishPostcard(rawLevel: LevelConfig, stars: number): Promise<GeneratedPostcard> {
+  const level = getLocalizedLevel(rawLevel);
+  const en = getLang() === 'en';
   const dishImg = await loadImageSafe(level.dishImage);
   const W = 1080;
   const H = 1080;
@@ -225,7 +422,11 @@ export async function generateDishPostcard(level: LevelConfig, stars: number): P
   ctx.fillStyle = '#9e231b';
   ctx.font = '800 28px "Be Vietnam Pro", "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('BƯU THIẾP SỔ BẾP · HÀNH TRÌNH VỊ VIỆT', W / 2, 104);
+  ctx.fillText(
+    en ? 'RECIPE POSTCARD · FLAVORS OF VIETNAM' : 'BƯU THIẾP SỔ BẾP · HÀNH TRÌNH VỊ VIỆT',
+    W / 2,
+    104
+  );
 
   ctx.strokeStyle = '#d9a441';
   ctx.lineWidth = 3;
@@ -284,7 +485,7 @@ export async function generateDishPostcard(level: LevelConfig, stars: number): P
   ctx.textAlign = 'left';
   ctx.fillStyle = '#9e231b';
   ctx.font = '800 24px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  ctx.fillText('💡 ĐIỀU THÚ VỊ VỀ MÓN ĂN', 124, 684);
+  ctx.fillText(en ? '💡 FUN CULINARY FACT' : '💡 ĐIỀU THÚ VỊ VỀ MÓN ĂN', 124, 684);
 
   ctx.fillStyle = '#2b1e16';
   ctx.font = '500 25px "Be Vietnam Pro", "Segoe UI", sans-serif';
@@ -298,7 +499,13 @@ export async function generateDishPostcard(level: LevelConfig, stars: number): P
 
   ctx.fillStyle = '#8a5f1e';
   ctx.font = '700 22px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  ctx.fillText('Khám phá tinh hoa ẩm thực ba miền · Hành Trình Vị Việt', W / 2, 998);
+  ctx.fillText(
+    en
+      ? 'Discover Authentic Vietnamese Cuisine · Flavors of Vietnam'
+      : 'Khám phá tinh hoa ẩm thực ba miền · Hành Trình Vị Việt',
+    W / 2,
+    998
+  );
 
   const safeSlug = level.dishName
     .normalize('NFD')
@@ -307,9 +514,11 @@ export async function generateDishPostcard(level: LevelConfig, stars: number): P
 
   return finalizeCanvas(
     canvas,
-    `HanhTrinhViViet_${safeSlug}.png`,
-    `Bưu thiếp ${level.dishName} — Hành Trình Vị Việt`,
-    `Mình vừa mở khóa món ${level.dishName} (${level.region}) trong Hành Trình Vị Việt!`
+    en ? `FlavorsOfVietnam_${safeSlug}.png` : `HanhTrinhViViet_${safeSlug}.png`,
+    en ? `${level.dishName} Postcard — Flavors of Vietnam` : `Bưu thiếp ${level.dishName} — Hành Trình Vị Việt`,
+    en
+      ? `I just unlocked ${level.dishName} (${level.region}) in Flavors of Vietnam!`
+      : `Mình vừa mở khóa món ${level.dishName} (${level.region}) trong Hành Trình Vị Việt!`
   );
 }
 
@@ -318,9 +527,13 @@ export async function generateEndlessPostcard(
   score: number,
   bestScore: number,
   maxCombo = 0,
-  biomeLabel = 'Miền Bắc · Hà Nội'
+  biomeLabel = 'Miền Bắc · Hà Nội',
+  charId: CharacterId = 'be_gao'
 ): Promise<GeneratedPostcard> {
+  const en = getLang() === 'en';
   const rank = getChefRank(Math.max(score, bestScore));
+  const rankTitle = getRankTitle(rank);
+  const heroName = getCharacterName(getCharacterDef(charId));
   const W = 1080;
   const H = 1080;
   const canvas = document.createElement('canvas');
@@ -345,17 +558,21 @@ export async function generateEndlessPostcard(
   ctx.textAlign = 'center';
   ctx.fillStyle = '#9e231b';
   ctx.font = '800 30px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  ctx.fillText('BẾP VÔ TẬN 5 TẦNG · HÀNH TRÌNH VỊ VIỆT', W / 2, 114);
+  ctx.fillText(
+    en ? '5-TIER ENDLESS KITCHEN · FLAVORS OF VIETNAM' : 'BẾP VÔ TẬN 5 TẦNG · HÀNH TRÌNH VỊ VIỆT',
+    W / 2,
+    114
+  );
 
-  drawBeGaoMiniature(ctx, W / 2, 286, 1.8);
+  drawCharacterMiniature(ctx, charId, W / 2, 286, 1.75);
 
   ctx.fillStyle = '#5c4637';
   ctx.font = '700 26px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  ctx.fillText('DANH HIỆU ĐẠT ĐƯỢC', W / 2, 466);
+  ctx.fillText(en ? 'CHEF RANK EARNED' : 'DANH HIỆU ĐẠT ĐƯỢC', W / 2, 466);
 
   ctx.fillStyle = '#9e231b';
-  ctx.font = '800 54px "Playfair Display", Georgia, serif';
-  ctx.fillText(`${rank.icon} ${rank.title}`, W / 2, 534);
+  ctx.font = '800 52px "Playfair Display", Georgia, serif';
+  ctx.fillText(`${rank.icon} ${rankTitle}`, W / 2, 534);
 
   drawRoundedRect(ctx, 110, 580, W - 220, 260, 24);
   ctx.fillStyle = 'rgba(255, 252, 245, 0.92)';
@@ -366,8 +583,8 @@ export async function generateEndlessPostcard(
 
   ctx.fillStyle = '#5c4637';
   ctx.font = '700 23px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  ctx.fillText('ĐIỂM LẦN NÀY', W / 2 - 210, 638);
-  ctx.fillText('KỶ LỤC CAO NHẤT', W / 2 + 210, 638);
+  ctx.fillText(en ? 'SCORE' : 'ĐIỂM LẦN NÀY', W / 2 - 210, 638);
+  ctx.fillText(en ? 'BEST RECORD' : 'KỶ LỤC CAO NHẤT', W / 2 + 210, 638);
 
   ctx.fillStyle = '#9e231b';
   ctx.font = '800 84px "Be Vietnam Pro", "Segoe UI", sans-serif';
@@ -378,16 +595,30 @@ export async function generateEndlessPostcard(
 
   ctx.fillStyle = '#5c4637';
   ctx.font = '700 23px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  ctx.fillText(`🌄 Vùng đạt tới: ${biomeLabel}   ·   🔥 Chuỗi Combo: ${maxCombo}`, W / 2, 804);
+  ctx.fillText(
+    en
+      ? `🌄 Reached: ${biomeLabel}   ·   🔥 Max Combo: ${maxCombo}`
+      : `🌄 Vùng đạt tới: ${biomeLabel}   ·   🔥 Chuỗi Combo: ${maxCombo}`,
+    W / 2,
+    804
+  );
 
   ctx.fillStyle = '#8a5f1e';
-  ctx.font = '700 26px "Be Vietnam Pro", "Segoe UI", sans-serif';
-  ctx.fillText('Bạn có vượt qua được kỷ lục này cùng Bé Gạo không?', W / 2, 956);
+  ctx.font = '700 25px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.fillText(
+    en
+      ? `Can you beat this record with ${heroName}?`
+      : `Bạn có vượt qua được kỷ lục này cùng ${heroName} không?`,
+    W / 2,
+    956
+  );
 
   return finalizeCanvas(
     canvas,
-    `HanhTrinhViViet_BepVoTan_${score}.png`,
-    `Kỷ lục Bếp Vô Tận (${score} điểm) — Hành Trình Vị Việt`,
-    `Mình vừa đạt ${score} điểm (${rank.title}) trong Bếp Vô Tận — Hành Trình Vị Việt!`
+    en ? `FlavorsOfVietnam_Endless_${score}.png` : `HanhTrinhViViet_BepVoTan_${score}.png`,
+    en ? `Endless Kitchen (${score} pts) — Flavors of Vietnam` : `Kỷ lục Bếp Vô Tận (${score} điểm) — Hành Trình Vị Việt`,
+    en
+      ? `I scored ${score} pts (${rankTitle}) in Endless Kitchen — Flavors of Vietnam!`
+      : `Mình vừa đạt ${score} điểm (${rankTitle}) trong Bếp Vô Tận — Hành Trình Vị Việt!`
   );
 }

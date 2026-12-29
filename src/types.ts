@@ -1,3 +1,5 @@
+import type { Lang } from './i18n';
+
 export type RegionGroup = 'bac' | 'trung' | 'nam';
 
 export type WeatherVisual =
@@ -25,6 +27,33 @@ export type ObstacleStyle =
   | 'clothesline'
   | 'monkey_bridge'
   | 'floating_boat';
+
+export type CharacterId = 'be_gao' | 'ca_chep' | 'chuon_chuon' | 'den_long' | 'chu_teu';
+
+export interface CharacterDef {
+  id: CharacterId;
+  nameVi: string;
+  nameEn: string;
+  descVi: string;
+  descEn: string;
+  unlockCostCoins: number;
+  unlockStars?: number;
+  unlockAllLevels?: boolean;
+  unlockEndlessScore?: number;
+  unlockHintVi: string;
+  unlockHintEn: string;
+}
+
+export interface DailyQuestState {
+  id: string;
+  type: 'collect_ingredients' | 'reach_combo' | 'clear_stage';
+  titleVi: string;
+  titleEn: string;
+  target: number;
+  progress: number;
+  rewardCoins: number;
+  claimed: boolean;
+}
 
 export interface IngredientItem {
   id: string;
@@ -96,14 +125,21 @@ export interface LevelConfig {
 
 export interface LevelProgress {
   completed: boolean;
-  stars: number; // 1..3 Sao / Bông Lúa Vàng
+  stars: number;
   bestMistakes: number;
 }
 
 export interface SaveData {
+  lang?: Lang;
   unlockedLevel: number;
   levels: Record<number, LevelProgress>;
-  muted: boolean;
+  selectedCharacter: CharacterId;
+  unlockedCharacters: CharacterId[];
+  coins: number;
+  dailyQuestDate: string;
+  dailyQuests: DailyQuestState[];
+  muted: boolean; // SFX mute
+  bgmMuted: boolean; // BGM mute
   testUnlockAll: boolean;
   prologueSeen: boolean;
   tutorialSeen: boolean;
@@ -123,6 +159,8 @@ export interface HudSnapshot {
   endlessCombo?: number;
   endlessMultiplier?: number;
   endlessBiomeLabel?: string;
+  hasShield?: boolean;
+  magnetSecLeft?: number;
   challengeTarget?: number;
   challengeName?: string;
   challengeBeaten?: boolean;

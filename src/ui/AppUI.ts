@@ -1,7 +1,18 @@
+import {
+  CHARACTERS,
+  characterPortraitSvg,
+  getCharacterDef,
+  getCharacterDesc,
+  getCharacterHint,
+  getCharacterName
+} from '../data/characters';
 import { getLevelById, LEVELS } from '../data/levels';
-import { getChefRank, getNextChefRank } from '../data/ranks';
+import { getChefRank, getNextChefRank, getRankTitle } from '../data/ranks';
 import type { EndlessResult, GameBridge, ToastKind } from '../game/GameBridge';
 import type { SoundManager } from '../game/systems/SoundManager';
+import { getLang, setLang, t } from '../i18n';
+import { getLocalizedLevel } from '../i18n/levelsEn';
+import { PlatformSDK } from '../platform/PlatformSDK';
 import {
   type ChallengeInfo,
   getSavedPlayerName,
@@ -11,7 +22,7 @@ import {
   shareOrCopyChallenge
 } from '../state/ChallengeManager';
 import type { SaveManager } from '../state/SaveManager';
-import type { HudSnapshot, LevelConfig } from '../types';
+import type { CharacterId, HudSnapshot, LevelConfig } from '../types';
 import {
   canNativeSharePostcard,
   generateDishPostcard,
@@ -21,6 +32,9 @@ import {
   triggerNativeShare
 } from './PostcardExporter';
 
+const REVIVE_COST_COINS = 30;
+const FEEDBACK_STORAGE_KEY = 'hanh_trinh_vi_viet_feedback_v1';
+
 function escapeHtml(raw: string): string {
   return raw
     .replace(/&/g, '&amp;')
@@ -28,36 +42,6 @@ function escapeHtml(raw: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
-}
-
-function beGaoSvg(animateWing = true, showScarf = false): string {
-  const scarfMarkup = showScarf
-    ? `<path d="M-50 36Q0 58 50 36" fill="none" stroke="#d9483b" stroke-width="12"/>
-       <path d="M26 46l14 34M36 44l20 30" stroke="#e9a23b" stroke-width="9" stroke-linecap="round"/>`
-    : '';
-  return `
-    <svg viewBox="-110 -110 205 205" role="img" aria-label="Bé Gạo">
-      <g class="${animateWing ? 'begao-wing-anim' : ''}" fill="#5fbf4a" stroke="#1f5a2a" stroke-width="3.5" stroke-linejoin="round">
-        <path d="M-40 8C-95-5-100-45-92-52C-60-55-38-25-40 8Z"/>
-        <path d="M-90-48L-45 4" fill="none"/>
-      </g>
-      <g>
-        <path d="M0-62C38-62 56-22 52 16C48 52 24 66-2 66C-32 66-54 46-52 10C-50-30-34-62 0-62Z" fill="#fffaf0" stroke="#5a3a22" stroke-width="4.2"/>
-        <circle cx="-24" cy="20" r="9" fill="#ff9d76"/>
-        <circle cx="30" cy="20" r="9" fill="#ff9d76"/>
-        <circle cx="-10" cy="0" r="7" fill="#33200f"/>
-        <circle cx="22" cy="0" r="7" fill="#33200f"/>
-        <circle cx="-8" cy="-3" r="2.5" fill="#fff"/>
-        <circle cx="24" cy="-3" r="2.5" fill="#fff"/>
-        <path d="M-4 18Q6 30 16 18" fill="none" stroke="#33200f" stroke-width="4" stroke-linecap="round"/>
-        ${scarfMarkup}
-      </g>
-      <g stroke="#8a5f1e" stroke-width="3.5" stroke-linejoin="round">
-        <path d="M-72-38L0-100L72-38Q0-18-72-38Z" fill="#f2cf72"/>
-        <path d="M-48-50Q0-36 48-50M-24-72Q0-64 24-72" fill="none"/>
-      </g>
-    </svg>
-  `;
 }
 
 export class AppUI {
@@ -69,6 +53,7 @@ export class AppUI {
 
   private activeHud: HudSnapshot | null = null;
   private isInGame = false;
+  private activeScreen: 'prologue' | 'map' | 'cookbook' | 'finale' = 'prologue';
   private incomingChallenge: ChallengeInfo | null = null;
   private devModeEnabled = false;
 
@@ -80,18 +65,108 @@ export class AppUI {
     this.soundMgr = soundMgr;
     this.incomingChallenge = parseChallengeFromUrl();
     this.devModeEnabled = isDevModeUrl();
-    // Ensure public v1.0 users aren't accidentally stuck in leftover testUnlockAll unless ?dev=1 is present
     if (!this.devModeEnabled && this.saveMgr.getData().testUnlockAll) {
       this.saveMgr.toggleTestUnlockAll();
     }
   }
 
   init(): void {
-    // If opened via a Friend Challenge URL (?challenge=...), always show the Title screen with the Challenge banner!
+    this.syncOuterChrome();
     if (this.incomingChallenge || !this.saveMgr.getData().prologueSeen) {
       this.renderPrologue();
     } else {
       this.renderWorldMap();
+    }
+  }
+
+  /** Called when browser tab is hidden so gameplay pauses cleanly with a visible resume screen */
+  autoPauseOnHide(): void {
+    if (!this.isInGame) return;
+    if (document.getElementById('pause-modal')) return;
+    this.bridge.setPaused(true);
+    this.renderPauseOverlay();
+  }
+
+  private toggleLanguage(): void {
+    const next = getLang() === 'vi' ? 'en' : 'vi';
+    setLang(next);
+    this.saveMgr.setLang(next);
+    this.soundMgr.playClick();
+    this.syncOuterChrome();
+    if (this.activeScreen === 'prologue') {
+      this.renderPrologue();
+    } else if (this.activeScreen === 'cookbook') {
+      this.renderCookbook();
+    } else if (this.activeScreen === 'finale') {
+      this.renderFinale();
+    } else {
+      this.renderWorldMap();
+    }
+  }
+
+  /** Keeps desktop sidebars and document <title> synchronized with VI / EN toggle */
+  private syncOuterChrome(): void {
+    const en = getLang() === 'en';
+    document.title = en
+      ? 'Flavors of Vietnam — Discover Vietnamese Cuisine'
+      : 'Hành Trình Vị Việt — Khám Phá Ẩm Thực Ba Miền';
+
+    const leftCard = document.querySelector('.desktop-side-left .side-scroll-card');
+    if (leftCard) {
+      leftCard.innerHTML = en
+        ? `
+          <p class="side-kicker">HEIRLOOM RECIPE BOOK</p>
+          <h1>Flavors of<br /><span>Vietnam</span></h1>
+          <p class="side-desc">
+            Fly across North, Central &amp; South Vietnam with charming folk heroes to recover Grandma’s 10 lost
+            recipes and light up the <strong>Grand Reunion Feast</strong>.
+          </p>
+          <div class="side-keys">
+            <div><kbd>Click</kbd> / <kbd>Space</kbd> / <kbd>↑</kbd> Flap upward</div>
+            <div><kbd>Tap</kbd> Smooth one-hand mobile play</div>
+          </div>
+        `
+        : `
+          <p class="side-kicker">SỔ BẾP GIA TRUYỀN</p>
+          <h1>Hành Trình<br /><span>Vị Việt</span></h1>
+          <p class="side-desc">
+            Cùng các linh vật dân gian bay dọc dải đất chữ S, gom lại 10 trang công thức thất lạc để thắp sáng
+            <strong>Mâm Cơm Sum Họp</strong>.
+          </p>
+          <div class="side-keys">
+            <div><kbd>Click</kbd> / <kbd>Space</kbd> / <kbd>↑</kbd> Bay lên</div>
+            <div><kbd>Chạm</kbd> Chơi 1 tay trên điện thoại</div>
+          </div>
+        `;
+    }
+
+    const rightCard = document.querySelector('.desktop-side-right .side-scroll-card');
+    if (rightCard) {
+      rightCard.innerHTML = en
+        ? `
+          <p class="side-kicker">THREE REGIONS JOURNEY</p>
+          <ul class="side-legend">
+            <li><span class="dot dot-bac"></span><strong>Act I · North:</strong> Phở Bò, Bún Chả, Bánh Đa Cua</li>
+            <li><span class="dot dot-trung"></span><strong>Act II · Central:</strong> Bún Bò Huế, Mì Quảng, Cao Lầu</li>
+            <li><span class="dot dot-nam"></span><strong>Act III · South:</strong> Cơm Tấm, Bánh Mì, Gỏi Cuốn, Bánh Xèo</li>
+          </ul>
+          <p class="side-tip">
+            Clear Stage 1 to unlock <strong>5-Tier Endless Kitchen</strong> — grab Golden Dishes, Shields, Magnets,
+            and challenge friends!
+          </p>
+        `
+        : `
+          <p class="side-kicker">TIẾN ĐỘ BA MIỀN</p>
+          <ul class="side-legend">
+            <li><span class="dot dot-bac"></span><strong>Hồi I · Miền Bắc:</strong> Phở Bò, Bún Chả, Bánh Đa Cua</li>
+            <li><span class="dot dot-trung"></span><strong>Hồi II · Miền Trung:</strong> Bún Bò Huế, Mì Quảng, Cao Lầu</li>
+            <li><span class="dot dot-nam"></span><strong>Hồi III · Miền Nam:</strong> Cơm Tấm, Bánh Mì, Gỏi Cuốn, Bánh Xèo</li>
+          </ul>
+          <p class="side-tip">
+            Hoàn thành Màn 1 để mở khóa <strong>Bếp Vô Tận 5 Tầng</strong> — săn Đặc Sản Vàng, Khiên Nón Lá, Nam Châm
+            và thách đấu bạn bè!
+          </p>
+        `;
     }
   }
 
@@ -102,7 +177,7 @@ export class AppUI {
     this.toastRoot.appendChild(el);
     window.setTimeout(() => {
       el.remove();
-    }, 2400);
+    }, 2500);
   }
 
   updateHud(snapshot: HudSnapshot): void {
@@ -114,75 +189,184 @@ export class AppUI {
 
   onLevelComplete(levelId: number, mistakes: number): void {
     this.isInGame = false;
-    const { stars } = this.saveMgr.recordLevelWin(levelId, mistakes);
+    const { stars, coinsAwarded, newlyUnlockedChars } = this.saveMgr.recordLevelWin(levelId, mistakes);
+    for (const cid of newlyUnlockedChars) {
+      this.showToast(t('toastCharUnlocked', { name: getCharacterName(getCharacterDef(cid)) }), 'good');
+    }
     const level = getLevelById(levelId);
     this.renderRecipeModal(level, {
       mode: 'victory',
       starsEarned: stars,
-      mistakes
+      mistakes,
+      coinsAwarded,
+      newlyUnlockedChars
     });
   }
 
   onEndlessGameOver(result: EndlessResult): void {
     this.isInGame = false;
+    const canAdRevive = PlatformSDK.hasRewardedAdSupport();
+    const canCoinRevive = this.saveMgr.getData().coins >= REVIVE_COST_COINS;
+
+    if (result.canOfferRevive && (canAdRevive || canCoinRevive)) {
+      this.renderReviveOfferModal(result, canAdRevive, canCoinRevive);
+      return;
+    }
+
+    this.finalizeEndlessGameOver(result);
+  }
+
+  private renderReviveOfferModal(result: EndlessResult, canAdRevive: boolean, canCoinRevive: boolean): void {
+    const charId = this.saveMgr.getData().selectedCharacter;
+    const coins = this.saveMgr.getData().coins;
+
+    this.root.innerHTML = `
+      <div class="screen-backdrop">
+        <div class="modal-card" style="text-align:center;">
+          <div class="mascot-emblem" style="width:76px;height:76px;margin:0 auto 8px;">
+            ${characterPortraitSvg(charId, true)}
+          </div>
+          <h2 class="folk-title" style="font-size:22px;margin-bottom:6px;">${t('reviveTitle')}</h2>
+          <p style="font-size:13px;color:var(--ink-soft);margin:0 0 12px;line-height:1.5;">
+            ${t('reviveDesc', { cost: REVIVE_COST_COINS, score: result.score })}
+          </p>
+          <div style="margin-bottom:14px;">
+            <span class="reward-pill">💰 ${coins}</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:9px;">
+            ${
+              canAdRevive
+                ? `<button class="btn btn-play-hero" id="revive-ad" style="padding:12px 14px;font-size:14.5px;">
+                    ${t('reviveBtnAd')}
+                  </button>`
+                : ''
+            }
+            ${
+              canCoinRevive
+                ? `<button class="btn ${canAdRevive ? 'btn-gold' : 'btn-play-hero'}" id="revive-coins" style="padding:12px 14px;font-size:14.5px;">
+                    ${t('reviveBtnCoins', { cost: REVIVE_COST_COINS })}
+                  </button>`
+                : ''
+            }
+            <button class="btn btn-secondary" id="revive-skip">${t('reviveBtnSkip')}</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.root.querySelector('#revive-ad')?.addEventListener('click', async () => {
+      this.soundMgr.playClick();
+      const ok = await PlatformSDK.requestRewardedAd(
+        () => this.soundMgr.setTabHidden(true),
+        () => this.soundMgr.setTabHidden(false)
+      );
+      if (ok) {
+        this.soundMgr.playPowerup();
+        this.isInGame = true;
+        this.root.innerHTML = '';
+        this.bridge.reviveEndless();
+      } else {
+        this.finalizeEndlessGameOver(result);
+      }
+    });
+
+    this.root.querySelector('#revive-coins')?.addEventListener('click', () => {
+      if (this.saveMgr.spendCoins(REVIVE_COST_COINS)) {
+        this.soundMgr.playPowerup();
+        this.isInGame = true;
+        this.root.innerHTML = '';
+        this.bridge.reviveEndless();
+      }
+    });
+
+    this.root.querySelector('#revive-skip')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      this.finalizeEndlessGameOver(result);
+    });
+  }
+
+  private finalizeEndlessGameOver(result: EndlessResult): void {
     const { score, maxCombo, biomeLabel, challengeBeaten } = result;
-    const isNewBest = this.saveMgr.recordEndlessScore(score);
-    const best = this.saveMgr.getData().endlessBestScore;
+    const { isNewBest, coinsAwarded, newlyUnlockedChars } = this.saveMgr.recordEndlessRun(score, maxCombo);
+    for (const cid of newlyUnlockedChars) {
+      this.showToast(t('toastCharUnlocked', { name: getCharacterName(getCharacterDef(cid)) }), 'good');
+    }
+
+    const save = this.saveMgr.getData();
+    const best = save.endlessBestScore;
+    const charId = save.selectedCharacter;
     const rank = getChefRank(score);
+    const rankTitle = getRankTitle(rank);
     const nextRank = getNextChefRank(score);
     const needMore = nextRank ? nextRank.minScore - score : 0;
 
     const safeChallenger = this.incomingChallenge ? escapeHtml(this.incomingChallenge.challengerName) : '';
     const challengeBanner = this.incomingChallenge
       ? challengeBeaten
-        ? `<div class="challenge-result-win">🏆 Bạn đã ĐÁNH BẠI kỷ lục ${this.incomingChallenge.targetScore}đ của ${safeChallenger}!</div>`
-        : `<div class="challenge-result-try">⚔️ Còn thiếu ${Math.max(1, this.incomingChallenge.targetScore + 1 - score)}đ để thắng ${safeChallenger} (${this.incomingChallenge.targetScore}đ)!</div>`
+        ? `<div class="challenge-result-win">${t('challengeWinBanner', { score: this.incomingChallenge.targetScore, name: safeChallenger })}</div>`
+        : `<div class="challenge-result-try">${t('challengeTryBanner', {
+            need: Math.max(1, this.incomingChallenge.targetScore + 1 - score),
+            name: safeChallenger,
+            score: this.incomingChallenge.targetScore
+          })}</div>`
       : '';
+
+    const unlockBanner =
+      newlyUnlockedChars.length > 0
+        ? `<div class="unlock-banner">🎉 ${newlyUnlockedChars
+            .map((cid) => escapeHtml(getCharacterName(getCharacterDef(cid))))
+            .join(', ')} (${t('charUnlocked')})!</div>`
+        : '';
 
     this.root.innerHTML = `
       <div class="screen-backdrop">
         <div class="modal-card" style="text-align:center;">
-          <div class="mascot-emblem" style="width:74px;height:74px;margin:0 auto 6px;">${beGaoSvg(true)}</div>
-          <p class="side-kicker" style="margin-bottom:2px;">TẦNG ${rank.tier} · ${biomeLabel.toUpperCase()}</p>
-          <h2 class="folk-title" style="font-size:21px;">${rank.icon} ${rank.title}</h2>
+          <div class="mascot-emblem" style="width:74px;height:74px;margin:0 auto 6px;">${characterPortraitSvg(charId, true)}</div>
+          <p class="side-kicker" style="margin-bottom:2px;">${t('tierLabel')} ${rank.tier} · ${escapeHtml(biomeLabel).toUpperCase()}</p>
+          <h2 class="folk-title" style="font-size:21px;">${rank.icon} ${rankTitle}</h2>
           ${challengeBanner}
+          ${unlockBanner}
 
-          <div class="recipe-section" style="display:flex;justify-content:space-around;margin-top:8px;">
+          <div class="recipe-section" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:8px;padding:10px 6px;">
             <div>
-              <div style="font-size:10.5px;color:var(--ink-soft);font-weight:700;">ĐIỂM LẦN NÀY</div>
-              <div style="font-size:28px;font-weight:800;color:var(--lacquer);">${score}</div>
+              <div style="font-size:9.5px;color:var(--ink-soft);font-weight:700;">${t('scoreThisRun')}</div>
+              <div style="font-size:24px;font-weight:800;color:var(--lacquer);">${score}</div>
             </div>
             <div>
-              <div style="font-size:10.5px;color:var(--ink-soft);font-weight:700;">KỶ LỤC</div>
-              <div style="font-size:28px;font-weight:800;color:var(--gold);">${best}</div>
+              <div style="font-size:9.5px;color:var(--ink-soft);font-weight:700;">${t('bestRecord')}</div>
+              <div style="font-size:24px;font-weight:800;color:var(--gold);">${best}</div>
             </div>
             <div>
-              <div style="font-size:10.5px;color:var(--ink-soft);font-weight:700;">MAX COMBO</div>
-              <div style="font-size:28px;font-weight:800;color:var(--bamboo);">${maxCombo}</div>
+              <div style="font-size:9.5px;color:var(--ink-soft);font-weight:700;">${t('maxComboLabel')}</div>
+              <div style="font-size:24px;font-weight:800;color:var(--bamboo);">${maxCombo}</div>
+            </div>
+            <div>
+              <div style="font-size:9.5px;color:var(--ink-soft);font-weight:700;">${t('coinsEarnedLabel')}</div>
+              <div style="font-size:21px;font-weight:800;color:#b87710;">+${coinsAwarded}💰</div>
             </div>
           </div>
 
-          ${isNewBest ? '<p style="font-size:12px;font-weight:800;color:var(--bamboo);margin:3px 0;">🎉 Kỷ lục cá nhân mới!</p>' : ''}
+          ${isNewBest ? `<p style="font-size:12px;font-weight:800;color:var(--bamboo);margin:3px 0;">${t('newPersonalBest')}</p>` : ''}
           ${
             nextRank
               ? `<p style="font-size:11.8px;color:var(--ink-soft);margin:3px 0 8px;">
-                  🔥 Chỉ còn thiếu <strong>${needMore} điểm</strong> để lên <strong>Tầng ${nextRank.tier}: ${nextRank.icon} ${nextRank.title}</strong>!
+                  ${t('needMoreForRank', { need: needMore, tier: nextRank.tier, icon: nextRank.icon, title: getRankTitle(nextRank) })}
                 </p>`
               : `<p style="font-size:12px;color:var(--lacquer);font-weight:800;margin:3px 0 8px;">
-                  👑 Đỉnh cao Vua Bếp Đất Việt!
+                  ${t('maxRankReached')}
                 </p>`
           }
 
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
             <button class="btn btn-play-hero" id="endless-retry" style="padding:12px 16px;font-size:15px;">
-              ⚡ Chơi Lại Ngay
+              ${t('playAgainFast')}
             </button>
             <button class="btn btn-primary" id="endless-challenge" style="padding:10px 14px;font-size:13px;">
-              ⚔️ ${challengeBeaten ? 'Gửi Link Đáp Trả Thách Đấu!' : 'Tạo Link Thách Đấu Bạn Bè'}
+              ${challengeBeaten ? t('sendReplyChallenge') : t('createChallengeLink')}
             </button>
             <div class="modal-actions" style="margin-top:0;">
-              <button class="btn btn-gold" id="endless-share">📸 Khoe Ảnh</button>
-              <button class="btn btn-secondary" id="endless-map">🗺️ Bản Đồ</button>
+              <button class="btn btn-gold" id="endless-share">${t('shareImgBtn')}</button>
+              <button class="btn btn-secondary" id="endless-map">${t('mapBtn')}</button>
             </div>
           </div>
         </div>
@@ -198,34 +382,187 @@ export class AppUI {
       this.soundMgr.playClick();
       this.launchEndless();
     });
-    this.root.querySelector('#endless-challenge')?.addEventListener('click', async () => {
+    this.root.querySelector('#endless-challenge')?.addEventListener('click', () => {
       this.soundMgr.playClick();
-      const target = Math.max(score, 1);
-      const savedName = getSavedPlayerName();
-      const entered = window.prompt('Nhập tên ngắn của bạn để hiện trên lời thách đấu:', savedName || 'Bếp Trưởng');
-      if (entered === null) return;
-      const finalName = entered.trim() || 'Bếp Trưởng';
-      savePlayerName(finalName);
-      try {
-        const res = await shareOrCopyChallenge(target, finalName);
-        this.showToast(
-          res === 'shared'
-            ? `Đã gửi lời thách đấu ${target}đ!`
-            : `Đã chép link thách đấu ${target}đ! Dán gửi ngay qua Zalo / Messenger nhé!`,
-          'good'
-        );
-      } catch {
-        this.showToast('Không thể sao chép link trên trình duyệt này.', 'warn');
-      }
+      this.openChallengeNameModal(Math.max(score, 1));
     });
     this.root.querySelector('#endless-share')?.addEventListener('click', async () => {
       this.soundMgr.playClick();
       try {
-        const postcard = await generateEndlessPostcard(score, best, maxCombo, biomeLabel);
+        const postcard = await generateEndlessPostcard(score, best, maxCombo, biomeLabel, charId);
         this.openPostcardPreviewModal(postcard);
       } catch {
-        this.showToast('Không thể tạo ảnh Bưu Thiếp trên trình duyệt này.', 'warn');
+        this.showToast(getLang() === 'en' ? 'Unable to generate postcard image.' : 'Không thể tạo ảnh Bưu Thiếp.', 'warn');
       }
+    });
+  }
+
+  /** Custom in-game modal replacing window.prompt() (required for CrazyGames / Poki approval) */
+  private openChallengeNameModal(targetScore: number): void {
+    document.getElementById('custom-dialog-modal')?.remove();
+    const savedName = getSavedPlayerName() || t('challengeDefaultName');
+
+    const overlay = document.createElement('div');
+    overlay.className = 'screen-backdrop';
+    overlay.id = 'custom-dialog-modal';
+    overlay.style.zIndex = '58';
+
+    overlay.innerHTML = `
+      <div class="modal-card" style="text-align:center;">
+        <h2 class="folk-title" style="font-size:20px;margin-bottom:6px;">${t('challengeModalTitle')}</h2>
+        <p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 12px;">${t('challengeModalDesc')}</p>
+        <input
+          type="text"
+          id="challenge-name-input"
+          class="modal-input"
+          maxlength="24"
+          value="${escapeHtml(savedName)}"
+          placeholder="${escapeHtml(t('challengeDefaultName'))}"
+        />
+        <div class="modal-actions" style="margin-top:14px;">
+          <button class="btn btn-secondary" id="ch-cancel">${t('cancelBtn')}</button>
+          <button class="btn btn-primary" id="ch-confirm">${t('challengeCreateBtn')}</button>
+        </div>
+      </div>
+    `;
+    this.root.appendChild(overlay);
+
+    const input = overlay.querySelector<HTMLInputElement>('#challenge-name-input');
+    input?.focus();
+    input?.select();
+
+    overlay.querySelector('#ch-cancel')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      overlay.remove();
+    });
+
+    overlay.querySelector('#ch-confirm')?.addEventListener('click', async () => {
+      this.soundMgr.playClick();
+      const finalName = input?.value.trim() || t('challengeDefaultName');
+      savePlayerName(finalName);
+      overlay.remove();
+      try {
+        const res = await shareOrCopyChallenge(targetScore, finalName);
+        const en = getLang() === 'en';
+        this.showToast(
+          res === 'shared'
+            ? en
+              ? `Challenge (${targetScore} pts) shared!`
+              : `Đã gửi lời thách đấu ${targetScore}đ!`
+            : en
+              ? `Challenge link (${targetScore} pts) copied! Paste & send to friends!`
+              : `Đã chép link thách đấu ${targetScore}đ! Dán gửi ngay cho bạn bè nhé!`,
+          'good'
+        );
+      } catch {
+        this.showToast(getLang() === 'en' ? 'Could not copy link.' : 'Không thể sao chép link.', 'warn');
+      }
+    });
+  }
+
+  /** Custom in-game modal replacing window.confirm() (required for CrazyGames / Poki approval) */
+  private openResetConfirmModal(): void {
+    document.getElementById('custom-dialog-modal')?.remove();
+
+    const overlay = document.createElement('div');
+    overlay.className = 'screen-backdrop';
+    overlay.id = 'custom-dialog-modal';
+    overlay.style.zIndex = '58';
+
+    overlay.innerHTML = `
+      <div class="modal-card" style="text-align:center;">
+        <div style="font-size:34px;margin-bottom:6px;">⚠️</div>
+        <h2 class="folk-title" style="font-size:20px;margin-bottom:8px;">${t('resetConfirmTitle')}</h2>
+        <p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 14px;line-height:1.5;">
+          ${t('resetConfirmBody')}
+        </p>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" id="rst-cancel">${t('cancelBtn')}</button>
+          <button class="btn btn-primary" id="rst-confirm">${t('resetConfirmYes')}</button>
+        </div>
+      </div>
+    `;
+    this.root.appendChild(overlay);
+
+    overlay.querySelector('#rst-cancel')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      overlay.remove();
+    });
+
+    overlay.querySelector('#rst-confirm')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      overlay.remove();
+      this.saveMgr.resetProgress();
+      this.showToast(t('resetDoneToast'), 'info');
+      this.renderPrologue();
+    });
+  }
+
+  /** Privacy-friendly anonymous in-game Feedback & Dish Request modal */
+  private openFeedbackModal(): void {
+    document.getElementById('custom-dialog-modal')?.remove();
+
+    const overlay = document.createElement('div');
+    overlay.className = 'screen-backdrop';
+    overlay.id = 'custom-dialog-modal';
+    overlay.style.zIndex = '58';
+
+    overlay.innerHTML = `
+      <div class="modal-card" style="text-align:left;">
+        <h2 class="folk-title" style="font-size:19px;margin-bottom:6px;">${t('feedbackTitle')}</h2>
+        <p style="font-size:12px;color:var(--ink-soft);margin:0 0 10px;line-height:1.48;">
+          ${t('feedbackBody')}
+        </p>
+        <textarea
+          id="feedback-textarea"
+          class="modal-textarea"
+          rows="4"
+          maxlength="400"
+          placeholder="${escapeHtml(t('feedbackPlaceholder'))}"
+        ></textarea>
+        <div class="modal-actions" style="margin-top:12px;">
+          <button class="btn btn-secondary" id="fb-cancel">${t('cancelBtn')}</button>
+          <button class="btn btn-primary" id="fb-send">${t('feedbackSendBtn')}</button>
+        </div>
+      </div>
+    `;
+    this.root.appendChild(overlay);
+
+    const textarea = overlay.querySelector<HTMLTextAreaElement>('#feedback-textarea');
+    textarea?.focus();
+
+    overlay.querySelector('#fb-cancel')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      overlay.remove();
+    });
+
+    overlay.querySelector('#fb-send')?.addEventListener('click', async () => {
+      const msg = textarea?.value.trim() ?? '';
+      if (!msg) {
+        textarea?.focus();
+        return;
+      }
+      this.soundMgr.playClick();
+      try {
+        const existing = JSON.parse(localStorage.getItem(FEEDBACK_STORAGE_KEY) || '[]') as Array<{
+          at: string;
+          lang: string;
+          text: string;
+        }>;
+        existing.push({ at: new Date().toISOString(), lang: getLang(), text: msg });
+        localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(existing.slice(-20)));
+      } catch {
+        // ignore
+      }
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(`[Hành Trình Vị Việt v1.1 Feedback] ${msg}`);
+        } catch {
+          // ignore
+        }
+      }
+      overlay.remove();
+      this.showToast(t('feedbackThanks'), 'good');
     });
   }
 
@@ -242,26 +579,23 @@ export class AppUI {
     overlay.innerHTML = `
       <div class="modal-card modal-card-sticky" style="max-height:94%;">
         <div class="modal-scroll-body" style="text-align:center;">
-          <p class="side-kicker" style="margin:0 0 4px;">📸 BƯU THIẾP ĐÃ SẴN SÀNG</p>
+          <p class="side-kicker" style="margin:0 0 4px;">${t('postcardReady')}</p>
           <div class="postcard-preview-wrap">
             <img src="${postcard.dataUrl}" alt="${escapeHtml(postcard.shareTitle)}" class="postcard-preview-img" />
           </div>
-          <p class="postcard-save-tip">
-            💡 <strong>Mẹo cho Zalo / Facebook / iPhone:</strong> Nhấn giữ trực tiếp vào bức ảnh bên trên → chọn
-            <strong>Lưu ảnh</strong> để đăng ngay lên Zalo / Facebook!
-          </p>
+          <p class="postcard-save-tip">${t('postcardSaveTip')}</p>
         </div>
         <div class="modal-sticky-footer">
           ${
             canShare
               ? `<button class="btn btn-play-hero" id="pc-native-share" style="width:100%;padding:11px 14px;font-size:14.5px;">
-                  📤 Chia Sẻ Ngay (Zalo / FB / ...)
+                  ${t('postcardShareBtn')}
                 </button>`
               : ''
           }
           <div class="sticky-sub-row">
-            <button class="btn ${canShare ? 'btn-gold' : 'btn-primary'}" id="pc-download">⬇️ Tải Ảnh (.png)</button>
-            <button class="btn btn-secondary" id="pc-close">Đóng</button>
+            <button class="btn ${canShare ? 'btn-gold' : 'btn-primary'}" id="pc-download">${t('postcardDownloadBtn')}</button>
+            <button class="btn btn-secondary" id="pc-close">${t('closeBtn')}</button>
           </div>
         </div>
       </div>
@@ -273,17 +607,27 @@ export class AppUI {
       this.soundMgr.playClick();
       const res = await triggerNativeShare(postcard);
       if (res === 'shared') {
-        this.showToast('Đã chia sẻ ảnh Bưu Thiếp thành công!', 'good');
+        this.showToast(getLang() === 'en' ? 'Postcard shared!' : 'Đã chia sẻ ảnh Bưu Thiếp thành công!', 'good');
       } else if (res === 'unsupported') {
         triggerDirectDownload(postcard);
-        this.showToast('Đã tải ảnh — hoặc nhấn giữ ảnh phía trên để lưu vào máy!', 'info');
+        this.showToast(
+          getLang() === 'en'
+            ? 'Downloaded PNG — or press & hold the image above to save!'
+            : 'Đã tải ảnh — hoặc nhấn giữ ảnh phía trên để lưu vào máy!',
+          'info'
+        );
       }
     });
 
     overlay.querySelector('#pc-download')?.addEventListener('click', () => {
       this.soundMgr.playClick();
       triggerDirectDownload(postcard);
-      this.showToast('Đang tải ảnh (.png)! Nếu dùng Zalo/FB hãy nhấn giữ trực tiếp vào ảnh để lưu.', 'good');
+      this.showToast(
+        getLang() === 'en'
+          ? 'Downloading PNG! On mobile WebViews, press & hold the image to save.'
+          : 'Đang tải ảnh (.png)! Nếu dùng Zalo/FB hãy nhấn giữ trực tiếp vào ảnh để lưu.',
+        'good'
+      );
     });
 
     overlay.querySelector('#pc-close')?.addEventListener('click', () => {
@@ -292,23 +636,202 @@ export class AppUI {
     });
   }
 
+  /** Modal to browse, unlock (by Stars/Milestones or Kitchen Coins), and select 5 Vietnamese Folk Heroes */
+  private renderCharactersModal(): void {
+    document.getElementById('characters-modal')?.remove();
+    const save = this.saveMgr.getData();
+
+    const cardsHtml = CHARACTERS.map((ch) => {
+      const unlocked = this.saveMgr.isCharacterUnlocked(ch.id);
+      const selected = save.selectedCharacter === ch.id;
+      const name = getCharacterName(ch);
+      const desc = getCharacterDesc(ch);
+      const hint = getCharacterHint(ch);
+
+      let actionHtml = '';
+      if (selected) {
+        actionHtml = `<span class="char-selected-badge">${t('charInUse')}</span>`;
+      } else if (unlocked) {
+        actionHtml = `<button class="btn btn-primary btn-sm char-act-select" data-char-id="${ch.id}">${t('charSelect')}</button>`;
+      } else {
+        actionHtml = `<button class="btn btn-gold btn-sm char-act-buy" data-char-id="${ch.id}">${t('charUnlockCoins', {
+          coins: ch.unlockCostCoins
+        })}</button>`;
+      }
+
+      return `
+        <div class="char-card ${selected ? 'is-selected' : ''} ${unlocked ? '' : 'is-locked'}">
+          <div class="char-avatar">${characterPortraitSvg(ch.id, selected)}</div>
+          <div class="char-info">
+            <div class="char-name">${escapeHtml(name)}</div>
+            <div class="char-desc">${escapeHtml(desc)}</div>
+            <div class="char-hint">${unlocked ? `✨ ${t('charUnlocked')}` : `🔒 ${escapeHtml(hint)}`}</div>
+          </div>
+          <div class="char-action">${actionHtml}</div>
+        </div>
+      `;
+    }).join('');
+
+    const overlay = document.createElement('div');
+    overlay.className = 'screen-backdrop';
+    overlay.id = 'characters-modal';
+    overlay.style.zIndex = '50';
+
+    overlay.innerHTML = `
+      <div class="modal-card modal-card-sticky">
+        <div class="modal-scroll-body">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+            <h2 class="folk-title" style="font-size:20px;">${t('charsModalTitle')}</h2>
+            <span class="reward-pill">💰 ${save.coins}</span>
+          </div>
+          <p style="font-size:11.8px;color:var(--ink-soft);margin:0 0 12px;line-height:1.45;">
+            ${t('charsModalSub')}
+          </p>
+          <div class="char-list">${cardsHtml}</div>
+        </div>
+        <div class="modal-sticky-footer">
+          <button class="btn btn-primary" id="chars-close" style="width:100%;">${t('closeBtn')}</button>
+        </div>
+      </div>
+    `;
+
+    this.root.appendChild(overlay);
+
+    overlay.querySelectorAll<HTMLButtonElement>('.char-act-select').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cid = btn.dataset.charId as CharacterId;
+        this.soundMgr.playClick();
+        this.saveMgr.selectCharacter(cid);
+        this.renderCharactersModal();
+      });
+    });
+
+    overlay.querySelectorAll<HTMLButtonElement>('.char-act-buy').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cid = btn.dataset.charId as CharacterId;
+        const res = this.saveMgr.buyCharacterWithCoins(cid);
+        if (res.ok) {
+          this.soundMgr.playVictory();
+          this.showToast(t('toastCharUnlocked', { name: getCharacterName(getCharacterDef(cid)) }), 'good');
+          this.renderCharactersModal();
+        } else {
+          this.soundMgr.playDecoyHit();
+          this.showToast(t('toastNotEnoughCoins', { need: res.needMore }), 'warn');
+        }
+      });
+    });
+
+    overlay.querySelector('#chars-close')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      overlay.remove();
+      if (this.activeScreen === 'map') {
+        this.renderWorldMap();
+      } else if (this.activeScreen === 'prologue') {
+        this.renderPrologue();
+      }
+    });
+  }
+
+  /** Modal showing 3 Daily Quests with progress bars and Kitchen Coin rewards */
+  private renderQuestsModal(): void {
+    document.getElementById('quests-modal')?.remove();
+    const save = this.saveMgr.getData();
+    const en = getLang() === 'en';
+
+    const questsHtml = save.dailyQuests
+      .map((q) => {
+        const pct = Math.min(100, Math.round((q.progress / Math.max(1, q.target)) * 100));
+        const ready = !q.claimed && q.progress >= q.target;
+        const title = en ? q.titleEn : q.titleVi;
+        let btnHtml = `<span class="quest-progress-pill">${q.progress}/${q.target} · +${q.rewardCoins}💰</span>`;
+        if (q.claimed) {
+          btnHtml = `<span class="char-selected-badge">${t('questClaimed')}</span>`;
+        } else if (ready) {
+          btnHtml = `<button class="btn btn-gold btn-sm quest-claim-btn" data-quest-id="${q.id}">${t('questClaim', {
+            reward: q.rewardCoins
+          })}</button>`;
+        }
+
+        return `
+          <div class="quest-card ${q.claimed ? 'is-claimed' : ready ? 'is-ready' : ''}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div class="quest-title">${escapeHtml(title)}</div>
+              ${btnHtml}
+            </div>
+            <div class="quest-bar-bg">
+              <div class="quest-bar-fill" style="width:${pct}%;"></div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const overlay = document.createElement('div');
+    overlay.className = 'screen-backdrop';
+    overlay.id = 'quests-modal';
+    overlay.style.zIndex = '50';
+
+    overlay.innerHTML = `
+      <div class="modal-card modal-card-sticky">
+        <div class="modal-scroll-body">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+            <h2 class="folk-title" style="font-size:20px;">${t('questsModalTitle')}</h2>
+            <span class="reward-pill">💰 ${save.coins}</span>
+          </div>
+          <p style="font-size:11.8px;color:var(--ink-soft);margin:0 0 12px;line-height:1.45;">
+            ${t('questsModalSub')}
+          </p>
+          <div class="quest-list">${questsHtml}</div>
+        </div>
+        <div class="modal-sticky-footer">
+          <button class="btn btn-primary" id="quests-close" style="width:100%;">${t('closeBtn')}</button>
+        </div>
+      </div>
+    `;
+
+    this.root.appendChild(overlay);
+
+    overlay.querySelectorAll<HTMLButtonElement>('.quest-claim-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const qid = btn.dataset.questId ?? '';
+        const reward = this.saveMgr.claimQuest(qid);
+        if (reward > 0) {
+          this.soundMgr.playVictory();
+          this.showToast(t('toastQuestClaimed', { reward }), 'good');
+          this.renderQuestsModal();
+        }
+      });
+    });
+
+    overlay.querySelector('#quests-close')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      overlay.remove();
+      if (this.activeScreen === 'map') {
+        this.renderWorldMap();
+      }
+    });
+  }
+
   private renderPrologue(): void {
     this.isInGame = false;
+    this.activeScreen = 'prologue';
     this.bridge.stopToIdle();
 
-    const nextId = Math.min(this.saveMgr.getData().unlockedLevel, LEVELS.length);
-    const nextLvl = getLevelById(nextId);
+    const save = this.saveMgr.getData();
+    const nextId = Math.min(save.unlockedLevel, LEVELS.length);
+    const nextLvl = getLocalizedLevel(getLevelById(nextId));
     const ch = this.incomingChallenge;
+    const langLabel = getLang() === 'vi' ? '🌐 VI' : '🌐 EN';
 
     const challengeCardHtml = ch
       ? `
         <div class="challenge-invite-box">
-          <div style="font-size:11px;font-weight:800;letter-spacing:0.8px;color:#ffe285;">⚔️ LỜI THÁCH ĐẤU TỪ BẠN BÈ</div>
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.8px;color:#ffe285;">${t('challengeInviteKicker')}</div>
           <div style="font-size:14.5px;font-weight:800;margin:3px 0 8px;">
-            ${escapeHtml(ch.challengerName)} thách bạn vượt ${ch.targetScore} điểm ở Bếp Vô Tận!
+            ${t('challengeInviteText', { name: escapeHtml(ch.challengerName), score: ch.targetScore })}
           </div>
           <button class="btn btn-gold" id="btn-accept-challenge" style="width:100%;font-size:14px;padding:11px;">
-            ⚔️ NHẬN THÁCH ĐẤU NGAY (${ch.targetScore}đ)
+            ${t('challengeAcceptBtn', { score: ch.targetScore })}
           </button>
         </div>
       `
@@ -316,12 +839,15 @@ export class AppUI {
 
     this.root.innerHTML = `
       <div class="screen-full">
+        <div class="prologue-top-bar">
+          <button class="lang-pill" id="btn-lang-toggle" title="Switch language">${langLabel} ⇄</button>
+        </div>
         <div class="prologue-body">
-          <div class="mascot-emblem">${beGaoSvg(true, true)}</div>
-          <p class="side-kicker" style="margin-bottom:3px;">SỔ BẾP GIA TRUYỀN</p>
-          <h1 class="folk-title" style="font-size:30px;">Hành Trình Vị Việt</h1>
+          <div class="mascot-emblem">${characterPortraitSvg(save.selectedCharacter, true)}</div>
+          <p class="side-kicker" style="margin-bottom:3px;">${t('kickerCookbook')}</p>
+          <h1 class="folk-title" style="font-size:30px;">${t('gameTitle')}</h1>
           <p style="margin:6px 0 0;font-size:12.5px;color:var(--ink-soft);line-height:1.48;max-width:340px;">
-            Cùng <strong>Bé Gạo</strong> bay qua 3 miền gom lại 10 trang Sổ Bếp của Bà và khám phá tinh hoa ẩm thực Việt!
+            ${t('prologueSub')}
           </p>
 
           ${challengeCardHtml}
@@ -329,30 +855,32 @@ export class AppUI {
           <div class="prologue-mini-steps">
             <div class="mini-step-pill">
               <span>👆</span>
-              <span>Chạm để bay</span>
+              <span>${t('stepTap')}</span>
             </div>
             <div class="mini-step-pill">
               <span>🧺</span>
-              <span>Nhặt nguyên liệu</span>
+              <span>${t('stepCollect')}</span>
             </div>
             <div class="mini-step-pill">
               <span>📜</span>
-              <span>Mở công thức</span>
+              <span>${t('stepUnlock')}</span>
             </div>
           </div>
 
           <div class="prologue-actions">
             <button class="btn btn-play-hero" id="btn-play-now">
-              ▶ CHƠI NGAY · Màn ${nextLvl.id}: ${nextLvl.dishName}
+              ▶ ${t('playNow')} · ${t('levelPrefix')} ${nextLvl.id}: ${nextLvl.dishName}
             </button>
             <div class="prologue-secondary-row">
-              <button class="btn btn-secondary" id="btn-open-map">🗺️ Chọn Màn (10 Món)</button>
-              <button class="btn btn-secondary" id="btn-open-book-intro">📖 Sổ Bếp</button>
+              <button class="btn btn-secondary" id="btn-open-map">${t('selectLevelBtn')}</button>
+              <button class="btn btn-secondary" id="btn-open-book-intro">${t('cookbookBtn')}</button>
             </div>
           </div>
         </div>
       </div>
     `;
+
+    this.root.querySelector('#btn-lang-toggle')?.addEventListener('click', () => this.toggleLanguage());
 
     this.root.querySelector('#btn-accept-challenge')?.addEventListener('click', () => {
       this.soundMgr.playClick();
@@ -384,22 +912,25 @@ export class AppUI {
 
   private renderWorldMap(): void {
     this.isInGame = false;
+    this.activeScreen = 'map';
     this.bridge.stopToIdle();
 
     const save = this.saveMgr.getData();
     const completed = this.saveMgr.getCompletedLevelIds();
     const totalStars = this.saveMgr.getTotalStars();
+    const claimableQuests = this.saveMgr.getClaimableQuestCount();
     const allDone = this.saveMgr.isAllCompleted() || save.testUnlockAll;
-    // Unlock Endless Mode early right after completing Level 1, in Test Mode, OR via Friend Challenge link!
     const endlessUnlocked = completed.length >= 1 || save.testUnlockAll || this.incomingChallenge !== null;
     const bestRank = getChefRank(save.endlessBestScore);
     const nextPlayableId = Math.min(save.unlockedLevel, LEVELS.length);
-    const nextPlayable = getLevelById(nextPlayableId);
+    const nextPlayable = getLocalizedLevel(getLevelById(nextPlayableId));
+    const langLabel = getLang() === 'vi' ? '🌐 VI' : '🌐 EN';
 
     const renderGroup = (groupKey: 'bac' | 'trung' | 'nam', title: string, desc: string): string => {
       const items = LEVELS.filter((l) => l.regionGroup === groupKey);
       const rows = items
-        .map((lvl) => {
+        .map((rawLvl) => {
+          const lvl = getLocalizedLevel(rawLvl);
           const unlocked = this.saveMgr.isLevelUnlocked(lvl.id);
           const prog = this.saveMgr.getLevelProgress(lvl.id);
           const stars = prog?.stars ?? 0;
@@ -408,12 +939,12 @@ export class AppUI {
             ? '⭐'.repeat(stars) + '<span style="opacity:0.25;">⭐</span>'.repeat(3 - stars)
             : '🔒';
 
-          const tags: string[] = [`${lvl.ingredients.length} NL`];
-          if (lvl.decoys.length > 0) tags.push('Đồ sai');
-          if (lvl.weatherEffect === 'rain') tags.push('Mưa');
-          if (lvl.weatherEffect === 'wind') tags.push('Gió');
-          if (lvl.movingObstacles) tags.push('Cột động');
-          if (lvl.requireOrder) tags.push('Đúng thứ tự');
+          const tags: string[] = [`${lvl.ingredients.length} ${t('ingShortTag')}`];
+          if (lvl.decoys.length > 0) tags.push(t('tagDecoy'));
+          if (lvl.weatherEffect === 'rain') tags.push(t('tagRain'));
+          if (lvl.weatherEffect === 'wind') tags.push(t('tagWind'));
+          if (lvl.movingObstacles) tags.push(t('tagMoving'));
+          if (lvl.requireOrder) tags.push(t('tagOrder'));
 
           return `
             <button class="level-row ${unlocked ? '' : 'locked'} ${isCurrent ? 'is-current' : ''}" data-level-id="${lvl.id}">
@@ -421,15 +952,15 @@ export class AppUI {
                 <img src="${lvl.dishImage}" alt="${lvl.dishName}" class="dish-img-cover" loading="lazy" />
               </div>
               <div class="level-meta">
-                <div class="level-name">Màn ${lvl.id}: ${lvl.dishName}</div>
+                <div class="level-name">${t('levelPrefix')} ${lvl.id}: ${lvl.dishName}</div>
                 <div class="level-sub">${lvl.region} · ${lvl.subtitle}</div>
                 <div class="level-tags">
-                  ${tags.map((t) => `<span class="mini-tag">${t}</span>`).join('')}
+                  ${tags.map((tg) => `<span class="mini-tag">${tg}</span>`).join('')}
                 </div>
               </div>
               <div class="level-right">
                 <div class="flames">${rating}</div>
-                ${unlocked ? `<div class="play-pill">▶ ${prog?.completed ? 'Chơi lại' : 'Chơi'}</div>` : ''}
+                ${unlocked ? `<div class="play-pill">▶ ${prog?.completed ? t('replayAction') : t('playAction')}</div>` : ''}
               </div>
             </button>
           `;
@@ -451,20 +982,30 @@ export class AppUI {
       <div class="screen-full">
         <header class="map-header">
           <div class="map-header-top">
-            <div class="map-brand">🌾 Hành Trình Vị Việt</div>
+            <div class="map-brand">🌾 ${t('gameTitle')}</div>
             <div class="map-stats">
               <span class="stat-pill">📜 ${completed.length}/10</span>
-              <span class="stat-pill">⭐ ${totalStars}/30</span>
+              <span class="stat-pill">⭐ ${totalStars}</span>
+              <span class="stat-pill">💰 ${save.coins}</span>
             </div>
           </div>
           <div class="map-toolbar">
-            <button class="btn btn-sm" id="btn-cookbook">📖 Sổ Bếp</button>
-            <button class="btn btn-sm" id="btn-tutorial">❓ Hướng dẫn</button>
-            <button class="btn btn-sm" id="btn-mute">${save.muted ? '🔇 Tắt' : '🔊 Tiếng'}</button>
+            <button class="btn btn-sm" id="btn-cookbook">${t('cookbookBtn')}</button>
+            <button class="btn btn-sm" id="btn-characters">${t('charactersBtn')}</button>
+            <button class="btn btn-sm" id="btn-quests" style="position:relative;">
+              ${t('questsBtn')}
+              ${claimableQuests > 0 ? `<span class="badge-dot">${claimableQuests}</span>` : ''}
+            </button>
+          </div>
+          <div class="map-toolbar">
+            <button class="btn btn-sm" id="btn-bgm">${save.bgmMuted ? t('bgmOff') : t('bgmOn')}</button>
+            <button class="btn btn-sm" id="btn-mute">${save.muted ? t('sfxOff') : t('sfxOn')}</button>
+            <button class="btn btn-sm" id="btn-tutorial">${t('guideBtn')}</button>
+            <button class="btn btn-sm" id="btn-lang-map">${langLabel}</button>
             ${
               this.devModeEnabled
                 ? `<button class="btn btn-sm ${save.testUnlockAll ? 'active-toggle' : ''}" id="btn-test-mode">
-                    🧪 ${save.testUnlockAll ? 'Dev: BẬT' : 'Dev Unlock'}
+                    🧪 ${save.testUnlockAll ? 'Dev: ON' : 'Dev'}
                   </button>`
                 : ''
             }
@@ -478,66 +1019,60 @@ export class AppUI {
                 <img src="${nextPlayable.dishImage}" alt="${nextPlayable.dishName}" class="dish-img-cover" />
               </div>
               <div style="min-width:0;">
-                <div style="font-size:10.5px;font-weight:800;letter-spacing:0.8px;color:#ffe285;">BẤM ĐỂ CHƠI NGAY</div>
+                <div style="font-size:10.5px;font-weight:800;letter-spacing:0.8px;color:#ffe285;">${t('playQuickKicker')}</div>
                 <div style="font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                  Màn ${nextPlayable.id}: ${nextPlayable.dishName}
+                  ${t('levelPrefix')} ${nextPlayable.id}: ${nextPlayable.dishName}
                 </div>
-                <div style="font-size:11px;opacity:0.9;">${nextPlayable.region} · ${nextPlayable.ingredients.length} nguyên liệu</div>
+                <div style="font-size:11px;opacity:0.9;">${nextPlayable.region} · ${nextPlayable.ingredients.length} ${t('ingredientsUnit')}</div>
               </div>
             </div>
-            <span class="quick-play-cta">▶ CHƠI</span>
+            <span class="quick-play-cta">${t('playQuickCta')}</span>
           </button>
 
           <button class="endless-strip-card ${endlessUnlocked ? '' : 'locked'}" id="btn-endless-top">
             <div style="display:flex;align-items:center;gap:10px;min-width:0;">
               <div style="font-size:26px;flex-shrink:0;">${endlessUnlocked ? bestRank.icon : '🔒'}</div>
               <div style="min-width:0;text-align:left;">
-                <div style="font-size:13px;font-weight:800;color:var(--ink);">♾️ Bếp Vô Tận · Đua Điểm Kiểu Flappy</div>
+                <div style="font-size:13px;font-weight:800;color:var(--ink);">${t('endlessStripTitle')}</div>
                 <div style="font-size:11px;color:var(--ink-soft);">
                   ${
                     endlessUnlocked
-                      ? `Kỷ lục: ${save.endlessBestScore} điểm (${bestRank.title})`
-                      : 'Hoàn thành Màn 1 (Phở Bò) để mở khóa chế độ đua điểm!'
+                      ? `${t('endlessBestPrefix')}: ${save.endlessBestScore} ${t('pointsUnit')} (${getRankTitle(bestRank)})`
+                      : t('endlessStripLocked')
                   }
                 </div>
               </div>
             </div>
             <span class="play-pill" style="margin-top:0;background:${endlessUnlocked ? '#c48418' : '#8a7a6a'};color:#fff;">
-              ${endlessUnlocked ? '⚡ Đua ngay' : 'Khóa'}
+              ${endlessUnlocked ? t('raceNow') : t('lockedLabel')}
             </span>
           </button>
 
-          ${renderGroup('bac', 'Hồi I · Miền Bắc', 'Làm quen · 4 nguyên liệu')}
-          ${renderGroup('trung', 'Hồi II · Miền Trung', 'Đồ sai · Mưa & Gió')}
-          ${renderGroup('nam', 'Hồi III · Miền Nam', 'Cột động · Đúng thứ tự')}
+          ${renderGroup('bac', t('act1Title'), t('act1Desc'))}
+          ${renderGroup('trung', t('act2Title'), t('act2Desc'))}
+          ${renderGroup('nam', t('act3Title'), t('act3Desc'))}
 
           <section class="finale-banner">
-            <h3>🍲 Màn Kết: Mâm Cơm Sum Họp</h3>
-            <p>
-              ${
-                allDone
-                  ? 'Cuốn Sổ Bếp đã trọn vẹn! Hãy mở Mâm Cơm Sum Họp cùng Bà hoặc thử sức ở Bếp Vô Tận.'
-                  : `Gom đủ 10 trang Sổ Bếp (${completed.length}/10) để mở khóa Mâm Cơm Sum Họp.`
-              }
-            </p>
+            <h3>${t('finaleTitle')}</h3>
+            <p>${allDone ? t('finaleUnlockedDesc') : `${t('finaleLockedDesc')} (${completed.length}/10)`}</p>
             <div class="finale-btn-row">
               <button class="btn btn-gold" id="btn-finale" ${allDone ? '' : 'disabled style="opacity:0.5;cursor:not-allowed;"'}>
-                ✨ Mở Mâm Cơm
+                ${t('openFeastBtn')}
               </button>
               <button class="btn btn-secondary" id="btn-endless" style="background:rgba(255,255,255,0.2);color:#fff;border-color:rgba(255,255,255,0.4);${
                 endlessUnlocked ? '' : 'opacity:0.5;cursor:not-allowed;'
               }" ${endlessUnlocked ? '' : 'disabled'}>
-                ♾️ Bếp Vô Tận
+                ${t('endlessBtn')}
               </button>
             </div>
           </section>
 
-          <footer style="text-align:center;padding:4px 0 8px;font-size:11px;color:var(--ink-soft);">
-            <span>Hành Trình Vị Việt v1.0</span>
+          <footer class="map-footer">
+            <span>${t('gameTitle')} v1.1</span>
             <span> · </span>
-            <button id="btn-reset-save" style="background:none;border:none;color:var(--lacquer);font-weight:700;font-size:11px;cursor:pointer;text-decoration:underline;padding:0;">
-              Đặt lại tiến trình
-            </button>
+            <button id="btn-feedback" class="footer-link">${t('feedbackBtn')}</button>
+            <span> · </span>
+            <button id="btn-reset-save" class="footer-link">${t('resetProgress')}</button>
           </footer>
         </div>
       </div>
@@ -554,7 +1089,10 @@ export class AppUI {
       btn.addEventListener('click', () => {
         const id = Number(btn.dataset.levelId);
         if (!this.saveMgr.isLevelUnlocked(id)) {
-          this.showToast('Hoàn thành màn trước (hoặc bật Chế độ Thử nghiệm) để mở!', 'warn');
+          this.showToast(
+            getLang() === 'en' ? 'Complete the previous stage to unlock!' : 'Hoàn thành màn trước để mở khóa!',
+            'warn'
+          );
           return;
         }
         this.soundMgr.playClick();
@@ -567,9 +1105,29 @@ export class AppUI {
       this.renderCookbook();
     });
 
+    this.root.querySelector('#btn-characters')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      this.renderCharactersModal();
+    });
+
+    this.root.querySelector('#btn-quests')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      this.renderQuestsModal();
+    });
+
     this.root.querySelector('#btn-tutorial')?.addEventListener('click', () => {
       this.soundMgr.playClick();
       this.renderQuickTutorial(null);
+    });
+
+    this.root.querySelector('#btn-lang-map')?.addEventListener('click', () => this.toggleLanguage());
+
+    this.root.querySelector('#btn-bgm')?.addEventListener('click', () => {
+      const next = !this.saveMgr.getData().bgmMuted;
+      this.saveMgr.setBgmMuted(next);
+      this.soundMgr.setBgmMuted(next);
+      this.soundMgr.playClick();
+      this.renderWorldMap();
     });
 
     this.root.querySelector('#btn-mute')?.addEventListener('click', () => {
@@ -583,8 +1141,15 @@ export class AppUI {
     this.root.querySelector('#btn-test-mode')?.addEventListener('click', () => {
       this.soundMgr.playClick();
       const enabled = this.saveMgr.toggleTestUnlockAll();
+      const en = getLang() === 'en';
       this.showToast(
-        enabled ? 'Đã mở khóa tất cả 10 màn, Sổ Bếp & Mâm Cơm Sum Họp để thử nghiệm!' : 'Đã quay về tiến độ thường.',
+        enabled
+          ? en
+            ? 'Dev Unlock ON (10 stages + 5 heroes)!'
+            : 'Đã bật Dev Unlock (10 màn + 5 nhân vật)!'
+          : en
+            ? 'Dev Unlock OFF.'
+            : 'Đã tắt Dev Unlock.',
         'info'
       );
       this.renderWorldMap();
@@ -598,7 +1163,7 @@ export class AppUI {
 
     this.root.querySelector('#btn-endless-top')?.addEventListener('click', () => {
       if (!endlessUnlocked) {
-        this.showToast('Hoàn thành Màn 1 (hoặc bật Thử nghiệm) để mở Bếp Vô Tận!', 'info');
+        this.showToast(t('endlessStripLocked'), 'info');
         return;
       }
       this.soundMgr.playClick();
@@ -611,60 +1176,55 @@ export class AppUI {
       this.launchEndless();
     });
 
+    this.root.querySelector('#btn-feedback')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      this.openFeedbackModal();
+    });
+
     this.root.querySelector('#btn-reset-save')?.addEventListener('click', () => {
-      if (window.confirm('Bạn có chắc muốn xóa toàn bộ tiến trình Sổ Bếp và kỷ lục để chơi lại từ đầu?')) {
-        this.soundMgr.playClick();
-        this.saveMgr.resetProgress();
-        this.showToast('Đã đặt lại tiến trình!', 'info');
-        this.renderPrologue();
-      }
+      this.soundMgr.playClick();
+      this.openResetConfirmModal();
     });
   }
 
-  /** Fast, visual 3-step onboarding tutorial shown automatically on first run (and via ? button) */
   private renderQuickTutorial(pendingLevelId: number | null): void {
+    const charId = this.saveMgr.getData().selectedCharacter;
     this.root.innerHTML = `
       <div class="screen-backdrop">
         <div class="modal-card" style="text-align:center;">
-          <div class="mascot-emblem" style="width:84px;height:84px;margin:0 auto 8px;">${beGaoSvg(true, true)}</div>
-          <p class="side-kicker" style="margin-bottom:2px;">HƯỚNG DẪN NHANH</p>
-          <h2 class="folk-title" style="font-size:21px;margin-bottom:10px;">Cách Bay Cùng Bé Gạo</h2>
+          <div class="mascot-emblem" style="width:82px;height:82px;margin:0 auto 8px;">${characterPortraitSvg(charId, true)}</div>
+          <p class="side-kicker" style="margin-bottom:2px;">${t('tutorialKicker')}</p>
+          <h2 class="folk-title" style="font-size:21px;margin-bottom:10px;">${t('tutorialTitle')}</h2>
 
           <div class="tutorial-step">
             <div class="tutorial-step-icon">👆</div>
             <div>
-              <div class="tutorial-step-title">1. Chạm nhẹ nhịp nhàng để vỗ cánh</div>
-              <div class="tutorial-step-desc">
-                Chạm màn hình (hoặc nhấn <strong>Space / Click</strong>) để Bé Gạo vỗ cánh lá lúa bay lên. Thả tay để lượn xuống nhẹ nhàng qua khe chướng ngại.
-              </div>
+              <div class="tutorial-step-title">${t('tut1Title')}</div>
+              <div class="tutorial-step-desc">${t('tut1Desc')}</div>
             </div>
           </div>
 
           <div class="tutorial-step">
             <div class="tutorial-step-icon">🧺</div>
             <div>
-              <div class="tutorial-step-title">2. Nhặt nguyên liệu · Tránh đồ sai</div>
-              <div class="tutorial-step-desc">
-                Bay vào <strong>vòng sáng</strong> để gom nguyên liệu của món ăn. Nếu va chạm, Bé Gạo quay lại mốc gần nhất và <strong>giữ 50% nguyên liệu</strong> đã nhặt.
-              </div>
+              <div class="tutorial-step-title">${t('tut2Title')}</div>
+              <div class="tutorial-step-desc">${t('tut2Desc')}</div>
             </div>
           </div>
 
           <div class="tutorial-step">
             <div class="tutorial-step-icon">📜</div>
             <div>
-              <div class="tutorial-step-title">3. Gom đủ → Nhặt Trang Sổ Vàng</div>
-              <div class="tutorial-step-desc">
-                Khi đủ nguyên liệu, <strong>Trang Công Thức</strong> sẽ bay tới — chạm vào để mở Thẻ Món Ăn, công thức & lịch sử vùng miền!
-              </div>
+              <div class="tutorial-step-title">${t('tut3Title')}</div>
+              <div class="tutorial-step-desc">${t('tut3Desc')}</div>
             </div>
           </div>
 
           <div class="modal-actions">
             ${
               pendingLevelId !== null
-                ? `<button class="btn btn-primary" id="tut-go">🌾 Đã Hiểu — Bay Ngay!</button>`
-                : `<button class="btn btn-primary" id="tut-close">🌾 Đã Hiểu!</button>`
+                ? `<button class="btn btn-primary" id="tut-go">${t('tutFlyNow')}</button>`
+                : `<button class="btn btn-primary" id="tut-close">${t('tutGotIt')}</button>`
             }
           </div>
         </div>
@@ -686,7 +1246,8 @@ export class AppUI {
     });
   }
 
-  private renderLevelIntro(level: LevelConfig): void {
+  private renderLevelIntro(rawLevel: LevelConfig): void {
+    const level = getLocalizedLevel(rawLevel);
     const ingListHtml = level.ingredients
       .map(
         (ing) => `
@@ -701,7 +1262,7 @@ export class AppUI {
       level.decoys.length > 0
         ? `
           <div class="recipe-section" style="border-color:rgba(181,51,42,0.35);background:rgba(181,51,42,0.07);">
-            <h4>⚠️ Đồ Sai Cần Tránh (-1 nguyên liệu)</h4>
+            <h4>${t('decoyWarnTitle')}</h4>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
               ${level.decoys
                 .map(
@@ -719,8 +1280,8 @@ export class AppUI {
         <div class="modal-card modal-card-sticky">
           <div class="modal-scroll-body">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <span class="side-kicker" style="margin:0;">MÀN ${level.id} · ${level.region.toUpperCase()}</span>
-              <button class="btn btn-secondary btn-sm" id="intro-skip">Bỏ qua →</button>
+              <span class="side-kicker" style="margin:0;">${t('levelPrefix').toUpperCase()} ${level.id} · ${level.region.toUpperCase()}</span>
+              <button class="btn btn-secondary btn-sm" id="intro-skip">${t('skipBtn')}</button>
             </div>
 
             <div class="recipe-hero recipe-hero-illustrated">
@@ -734,12 +1295,12 @@ export class AppUI {
             </div>
 
             <div class="recipe-section">
-              <h4>📖 Lời kể của Bà</h4>
+              <h4>${t('grandmaStoryTitle')}</h4>
               <p style="font-style:italic;">"${level.introStory}"</p>
             </div>
 
             <div class="recipe-section">
-              <h4>🧺 Nguyên Liệu Cần Nhặt ${level.requireOrder ? '(ĐÚNG THỨ TỰ 1 → 5)' : ''}</h4>
+              <h4>${t('ingredientsToCollect')} ${level.requireOrder ? t('exactOrderNote') : ''}</h4>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
                 ${ingListHtml}
               </div>
@@ -754,9 +1315,9 @@ export class AppUI {
 
           <div class="modal-sticky-footer">
             <div class="sticky-sub-row">
-              <button class="btn btn-secondary" id="intro-back" style="flex:0.45;">← Quay Lại</button>
+              <button class="btn btn-secondary" id="intro-back" style="flex:0.45;">${t('backBtn')}</button>
               <button class="btn btn-play-hero" id="intro-play" style="flex:1;padding:11px 14px;font-size:14.5px;">
-                ▶ Bay Đi Tìm!
+                ${t('flyNowBtn')}
               </button>
             </div>
           </div>
@@ -766,7 +1327,6 @@ export class AppUI {
 
     const startNow = () => {
       this.soundMgr.playClick();
-      // First time playing ever? Show quick 3-step onboarding tutorial before first flight!
       if (!this.saveMgr.getData().tutorialSeen) {
         this.renderQuickTutorial(level.id);
       } else {
@@ -785,36 +1345,47 @@ export class AppUI {
   private launchLevel(levelId: number, isFirstRun = false): void {
     this.isInGame = true;
     this.root.innerHTML = '';
-    this.bridge.startLevel(levelId, isFirstRun);
+    this.bridge.startLevel(levelId, this.saveMgr.getData().selectedCharacter, isFirstRun);
   }
 
   private launchEndless(): void {
     this.isInGame = true;
     this.root.innerHTML = '';
-    this.bridge.startEndless(this.incomingChallenge);
+    this.bridge.startEndless(this.saveMgr.getData().selectedCharacter, this.incomingChallenge);
   }
 
   private renderHud(): void {
     const hud = this.activeHud;
     if (!hud) return;
 
-    const muted = this.saveMgr.getData().muted;
+    const save = this.saveMgr.getData();
+    const sfxMuted = save.muted;
+    const bgmMuted = save.bgmMuted;
     const endlessRank = hud.isEndless ? getChefRank(hud.endlessScore) : null;
     const endlessNext = hud.isEndless ? getNextChefRank(hud.endlessScore) : null;
     const mult = hud.endlessMultiplier ?? 1;
 
     const ingHtml = hud.isEndless
       ? `
-          <span class="ing-chip next-required">${endlessRank?.icon ?? '🌾'} ${hud.endlessScore}đ</span>
-          ${mult > 1 ? `<span class="ing-chip combo-chip">🔥 Combo ×${mult}</span>` : ''}
+          <span class="ing-chip next-required">${endlessRank?.icon ?? '🌾'} ${hud.endlessScore}${t('ptsShort')}</span>
+          ${mult > 1 ? `<span class="ing-chip combo-chip">${t('hudComboChip', { mult })}</span>` : ''}
+          ${hud.hasShield ? `<span class="ing-chip shield-chip">${t('hudShieldChip')}</span>` : ''}
+          ${(hud.magnetSecLeft ?? 0) > 0 ? `<span class="ing-chip magnet-chip">${t('hudMagnetChip')} ${hud.magnetSecLeft}s</span>` : ''}
           ${
             hud.challengeTarget
               ? hud.challengeBeaten
-                ? `<span class="ing-chip done">🏆 Thắng ${escapeHtml(hud.challengeName ?? 'Bạn bè')}!</span>`
-                : `<span class="ing-chip" style="border-color:#ff9478;">🎯 Vượt ${hud.challengeTarget}đ (${escapeHtml(hud.challengeName ?? 'Bạn bè')})</span>`
+                ? `<span class="ing-chip done">${t('hudChallengeWin', { name: escapeHtml(hud.challengeName ?? '') })}</span>`
+                : `<span class="ing-chip" style="border-color:#ff9478;">${t('hudChallengeGoal', {
+                    score: hud.challengeTarget,
+                    name: escapeHtml(hud.challengeName ?? '')
+                  })}</span>`
               : endlessNext
-                ? `<span class="ing-chip">Còn ${endlessNext.minScore - hud.endlessScore}đ → ${endlessNext.icon} Tầng ${endlessNext.tier}</span>`
-                : `<span class="ing-chip done">👑 Vua Bếp Đất Việt</span>`
+                ? `<span class="ing-chip">${t('hudNeedMoreRank', {
+                    need: endlessNext.minScore - hud.endlessScore,
+                    icon: endlessNext.icon,
+                    tier: endlessNext.tier
+                  })}</span>`
+                : `<span class="ing-chip done">👑 ${getRankTitle(getChefRank(100))}</span>`
           }
         `
       : hud.ingredients
@@ -828,7 +1399,7 @@ export class AppUI {
           .join('');
 
     const statusBanner = hud.recipeSpawned
-      ? `<div class="hud-banner-wrap"><span class="hud-banner">📜 Trang công thức đã xuất hiện! Hãy bay tới nhặt!</span></div>`
+      ? `<div class="hud-banner-wrap"><span class="hud-banner">${t('hudRecipeReady')}</span></div>`
       : hud.weatherNotice
         ? `<div class="hud-banner-wrap"><span class="hud-banner" style="background:rgba(48,96,138,0.92);color:#fff;">${hud.weatherNotice}</span></div>`
         : '';
@@ -837,20 +1408,35 @@ export class AppUI {
       <div class="hud-bar">
         <div class="hud-top">
           <div>
-            <div class="hud-dish-title">${hud.isEndless ? `♾️ Bếp Vô Tận · Tầng ${endlessRank?.tier ?? 1}` : `Màn ${hud.levelId}: ${hud.dishName}`}</div>
+            <div class="hud-dish-title">${
+              hud.isEndless
+                ? t('hudEndlessTitle', { tier: endlessRank?.tier ?? 1 })
+                : `${t('levelPrefix')} ${hud.levelId}: ${hud.dishName}`
+            }</div>
             <div class="hud-sub-badge">${
-              hud.isEndless ? `${hud.endlessBiomeLabel ?? 'Miền Bắc'} · Đặc Sản Vàng +5đ` : `Lỗi: ${hud.mistakes} · Giữ 50% khi va chạm`
+              hud.isEndless
+                ? t('hudEndlessSub', { biome: hud.endlessBiomeLabel ?? '' })
+                : t('hudStorySub', { mistakes: hud.mistakes })
             }</div>
           </div>
-          <div style="display:flex;gap:6px;">
-            <button class="icon-btn" id="hud-mute" title="Âm thanh">${muted ? '🔇' : '🔊'}</button>
-            <button class="icon-btn" id="hud-pause" title="Tạm dừng">⏸</button>
+          <div style="display:flex;gap:5px;">
+            <button class="icon-btn ${bgmMuted ? 'is-muted' : ''}" id="hud-bgm" title="BGM">🎵</button>
+            <button class="icon-btn ${sfxMuted ? 'is-muted' : ''}" id="hud-mute" title="SFX">${sfxMuted ? '🔇' : '🔊'}</button>
+            <button class="icon-btn" id="hud-pause" title="Pause">⏸</button>
           </div>
         </div>
         <div class="hud-ingredients">${ingHtml}</div>
         ${statusBanner}
       </div>
     `;
+
+    this.root.querySelector('#hud-bgm')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const next = !this.saveMgr.getData().bgmMuted;
+      this.saveMgr.setBgmMuted(next);
+      this.soundMgr.setBgmMuted(next);
+      this.renderHud();
+    });
 
     this.root.querySelector('#hud-mute')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -869,20 +1455,20 @@ export class AppUI {
   }
 
   private renderPauseOverlay(): void {
+    document.getElementById('pause-modal')?.remove();
+    const charId = this.saveMgr.getData().selectedCharacter;
     const pauseEl = document.createElement('div');
     pauseEl.className = 'screen-backdrop';
     pauseEl.id = 'pause-modal';
     pauseEl.innerHTML = `
       <div class="modal-card" style="text-align:center;">
-        <div class="mascot-emblem" style="width:74px;height:74px;margin:0 auto 8px;">${beGaoSvg(false)}</div>
-        <h2 class="folk-title" style="font-size:22px;">Tạm Dừng</h2>
-        <p style="font-size:13px;color:var(--ink-soft);margin:8px 0 16px;">
-          Bé Gạo đang nghỉ cánh một chút...
-        </p>
+        <div class="mascot-emblem" style="width:74px;height:74px;margin:0 auto 8px;">${characterPortraitSvg(charId, false)}</div>
+        <h2 class="folk-title" style="font-size:22px;">${t('pauseTitle')}</h2>
+        <p style="font-size:13px;color:var(--ink-soft);margin:8px 0 16px;">${t('pauseDesc')}</p>
         <div style="display:flex;flex-direction:column;gap:9px;">
-          <button class="btn btn-primary" id="pause-resume">▶ Tiếp Tục Bay</button>
-          <button class="btn btn-gold" id="pause-restart">↻ Chơi Lại Màn Này</button>
-          <button class="btn btn-secondary" id="pause-exit">🗺️ Về Bản Đồ</button>
+          <button class="btn btn-primary" id="pause-resume">${t('pauseResume')}</button>
+          <button class="btn btn-gold" id="pause-restart">${t('pauseRestart')}</button>
+          <button class="btn btn-secondary" id="pause-exit">${t('pauseExit')}</button>
         </div>
       </div>
     `;
@@ -910,24 +1496,27 @@ export class AppUI {
   }
 
   private renderRecipeModal(
-    level: LevelConfig,
+    rawLevel: LevelConfig,
     opts: {
       mode: 'victory' | 'cookbook' | 'finale';
       starsEarned?: number;
       mistakes?: number;
+      coinsAwarded?: number;
+      newlyUnlockedChars?: CharacterId[];
     }
   ): void {
+    const level = getLocalizedLevel(rawLevel);
     const progress = this.saveMgr.getLevelProgress(level.id);
     const stars = opts.starsEarned ?? progress?.stars ?? 0;
     const hasSecret = stars >= 3 || this.saveMgr.getData().testUnlockAll;
     const f = level.recipe.flavors;
 
     const flavorBars = [
-      { label: 'Ngọt', val: f.sweet },
-      { label: 'Mặn', val: f.salty },
-      { label: 'Chua', val: f.sour },
-      { label: 'Cay', val: f.spicy },
-      { label: 'Thơm', val: f.aromatic }
+      { label: t('flavorSweet'), val: f.sweet },
+      { label: t('flavorSalty'), val: f.salty },
+      { label: t('flavorSour'), val: f.sour },
+      { label: t('flavorSpicy'), val: f.spicy },
+      { label: t('flavorAromatic'), val: f.aromatic }
     ]
       .map(
         (item) => `
@@ -939,15 +1528,26 @@ export class AppUI {
       )
       .join('');
 
+    const unlockNotice =
+      opts.newlyUnlockedChars && opts.newlyUnlockedChars.length > 0
+        ? `<div class="unlock-banner" style="margin-top:6px;">🎉 ${opts.newlyUnlockedChars
+            .map((cid) => escapeHtml(getCharacterName(getCharacterDef(cid))))
+            .join(', ')} (${t('charUnlocked')})!</div>`
+        : '';
+
     const headerBanner =
       opts.mode === 'victory'
         ? `
           <div style="text-align:center;margin-bottom:10px;">
-            <div class="side-kicker" style="margin-bottom:2px;">📜 ĐÃ LƯU VÀO SỔ BẾP GIA TRUYỀN</div>
-            <div style="font-size:22px;letter-spacing:3px;">${'⭐'.repeat(stars)}<span style="opacity:0.25;">${'⭐'.repeat(3 - stars)}</span></div>
-            <div style="font-size:11.5px;color:var(--ink-soft);">
-              ${opts.mistakes === 0 ? 'Hoàn hảo — Không mắc lỗi nào!' : `Hoàn thành với ${opts.mistakes} lần va chạm/đồ sai`}
+            <div class="side-kicker" style="margin-bottom:2px;">${t('savedToCookbook')}</div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0;">
+              <span style="font-size:22px;letter-spacing:3px;">${'⭐'.repeat(stars)}<span style="opacity:0.25;">${'⭐'.repeat(3 - stars)}</span></span>
+              ${opts.coinsAwarded ? `<span class="reward-pill">+${opts.coinsAwarded} 💰</span>` : ''}
             </div>
+            <div style="font-size:11.5px;color:var(--ink-soft);">
+              ${opts.mistakes === 0 ? t('perfectClear') : t('mistakesClear', { mistakes: opts.mistakes ?? 0 })}
+            </div>
+            ${unlockNotice}
           </div>
         `
         : '';
@@ -955,29 +1555,29 @@ export class AppUI {
     let stickyFooterHtml = '';
     if (opts.mode === 'victory') {
       const hasNext = level.id < LEVELS.length;
-      const nextDish = hasNext ? getLevelById(level.id + 1) : null;
+      const nextDish = hasNext ? getLocalizedLevel(getLevelById(level.id + 1)) : null;
       stickyFooterHtml = `
         <button class="btn btn-play-hero" id="rc-next" style="width:100%;padding:12px 14px;font-size:15px;">
-          ${nextDish ? `▶ CHƠI TIẾP · Màn ${nextDish.id}: ${nextDish.dishName} →` : '🍲 MỞ MÂM CƠM SUM HỌP!'}
+          ${nextDish ? t('playNextDish', { id: nextDish.id, name: nextDish.dishName }) : t('openFeastCta')}
         </button>
         <div class="sticky-sub-row">
-          <button class="btn btn-gold" id="rc-share-postcard">📸 Khoe</button>
-          <button class="btn btn-secondary" id="rc-replay">↻ Chơi lại</button>
-          <button class="btn btn-secondary" id="rc-map">🗺️ Bản đồ</button>
+          <button class="btn btn-gold" id="rc-share-postcard">${t('shareShort')}</button>
+          <button class="btn btn-secondary" id="rc-replay">↻ ${t('replayAction')}</button>
+          <button class="btn btn-secondary" id="rc-map">${t('mapBtn')}</button>
         </div>
       `;
     } else if (opts.mode === 'cookbook') {
       stickyFooterHtml = `
         <div class="sticky-sub-row">
-          <button class="btn btn-gold" id="rc-share-postcard">📸 Khoe Bưu Thiếp</button>
-          <button class="btn btn-primary" id="rc-close-book">Đóng Trang Sổ</button>
+          <button class="btn btn-gold" id="rc-share-postcard">${t('sharePostcardBtn')}</button>
+          <button class="btn btn-primary" id="rc-close-book">${t('closeBookPage')}</button>
         </div>
       `;
     } else {
       stickyFooterHtml = `
         <div class="sticky-sub-row">
-          <button class="btn btn-gold" id="rc-share-postcard">📸 Khoe Bưu Thiếp</button>
-          <button class="btn btn-primary" id="rc-close-finale">Quay Lại Mâm Cơm</button>
+          <button class="btn btn-gold" id="rc-share-postcard">${t('sharePostcardBtn')}</button>
+          <button class="btn btn-primary" id="rc-close-finale">${t('backToFeast')}</button>
         </div>
       `;
     }
@@ -1000,32 +1600,28 @@ export class AppUI {
             </div>
 
             <div class="recipe-section">
-              <h4>🏛️ Lịch Sử Món Ăn</h4>
+              <h4>${t('historyTitle')}</h4>
               <p>${level.recipe.history}</p>
             </div>
 
             <div class="recipe-section">
-              <h4>✨ Đặc Điểm & Ngũ Vị</h4>
+              <h4>${t('traitsTitle')}</h4>
               <p style="margin-bottom:8px;">${level.recipe.characteristics}</p>
               <div class="flavor-grid">${flavorBars}</div>
             </div>
 
             <div class="recipe-section">
-              <h4>💡 Điều Thú Vị</h4>
+              <h4>${t('funFactTitle')}</h4>
               <p>${level.recipe.funFact}</p>
             </div>
 
             <div class="recipe-section secret-box">
-              <h4>🌾 Bí Kíp Của Bà ${hasSecret ? '' : '(Khóa)'}</h4>
-              <p>${
-                hasSecret
-                  ? level.recipe.grandmaSecret
-                  : 'Hoàn thành màn này với 3 Sao (0 lỗi) để mở khóa bí kíp nấu ăn gia truyền của Bà!'
-              }</p>
+              <h4>${t('secretTitle')} ${hasSecret ? '' : t('secretLockedTag')}</h4>
+              <p>${hasSecret ? level.recipe.grandmaSecret : t('secretLockedDesc')}</p>
             </div>
 
             <details class="recipe-details">
-              <summary>🍳 Xem nguyên liệu & 4 bước cách nấu chi tiết</summary>
+              <summary>${t('stepsToggle')}</summary>
               <div class="recipe-details-body">
                 <p style="margin:0 0 6px;font-weight:700;color:var(--ink-soft);font-size:12px;">
                   ${level.ingredients.map((i) => `${i.emoji} ${i.shortName}`).join(' · ')}
@@ -1047,10 +1643,10 @@ export class AppUI {
     this.root.querySelector('#rc-share-postcard')?.addEventListener('click', async () => {
       this.soundMgr.playClick();
       try {
-        const postcard = await generateDishPostcard(level, Math.max(stars, 1));
+        const postcard = await generateDishPostcard(rawLevel, Math.max(stars, 1));
         this.openPostcardPreviewModal(postcard);
       } catch {
-        this.showToast('Không thể tạo ảnh Bưu Thiếp trên trình duyệt này.', 'warn');
+        this.showToast(getLang() === 'en' ? 'Unable to generate postcard.' : 'Không thể tạo ảnh Bưu Thiếp.', 'warn');
       }
     });
 
@@ -1082,10 +1678,12 @@ export class AppUI {
 
   private renderCookbook(): void {
     this.isInGame = false;
+    this.activeScreen = 'cookbook';
     const save = this.saveMgr.getData();
     const completed = this.saveMgr.getCompletedLevelIds();
 
-    const tiles = LEVELS.map((lvl) => {
+    const tiles = LEVELS.map((rawLvl) => {
+      const lvl = getLocalizedLevel(rawLvl);
       const unlocked = completed.includes(lvl.id) || save.testUnlockAll;
       const stars = this.saveMgr.getLevelProgress(lvl.id)?.stars ?? 0;
       return `
@@ -1095,8 +1693,8 @@ export class AppUI {
               ? `<div class="cookbook-art-thumb"><img src="${lvl.dishImage}" alt="${lvl.dishName}" class="dish-img-cover" loading="lazy" /></div>`
               : `<div class="cookbook-art-thumb cookbook-locked-thumb">📜</div>`
           }
-          <div style="font-size:13px;font-weight:800;color:var(--ink);">${unlocked ? lvl.dishName : `Trang #${lvl.id}`}</div>
-          <div style="font-size:11px;color:var(--ink-soft);">${unlocked ? lvl.region : 'Chưa tìm thấy'}</div>
+          <div style="font-size:13px;font-weight:800;color:var(--ink);">${unlocked ? lvl.dishName : t('pageLocked', { id: lvl.id })}</div>
+          <div style="font-size:11px;color:var(--ink-soft);">${unlocked ? lvl.region : t('notFoundYet')}</div>
           <div style="font-size:11px;margin-top:2px;">${unlocked ? '⭐'.repeat(Math.max(stars, save.testUnlockAll ? 1 : 0)) : '🔒'}</div>
         </button>
       `;
@@ -1106,11 +1704,11 @@ export class AppUI {
       <div class="screen-full">
         <header class="map-header">
           <div class="map-header-top">
-            <div class="map-brand">📖 Sổ Bếp Gia Truyền</div>
-            <button class="btn btn-sm" id="book-back" style="background:rgba(255,255,255,0.2);color:#fff;">← Bản Đồ</button>
+            <div class="map-brand">${t('cookbookHeader')}</div>
+            <button class="btn btn-sm" id="book-back" style="background:rgba(255,255,255,0.2);color:#fff;">${t('backMap')}</button>
           </div>
           <div style="font-size:11.5px;color:#ffecc2;">
-            Đã sưu tầm ${completed.length}/10 món ăn đặc sản · Chạm vào từng thẻ để đọc lịch sử & công thức.
+            ${t('cookbookSub', { count: completed.length })}
           </div>
         </header>
         <div class="cookbook-grid">${tiles}</div>
@@ -1126,7 +1724,10 @@ export class AppUI {
       btn.addEventListener('click', () => {
         const id = Number(btn.dataset.bookId);
         if (!completed.includes(id) && !save.testUnlockAll) {
-          this.showToast('Hãy hoàn thành màn chơi để thu thập trang sổ này!', 'info');
+          this.showToast(
+            getLang() === 'en' ? 'Complete this stage to unlock its page!' : 'Hãy hoàn thành màn chơi để thu thập trang sổ này!',
+            'info'
+          );
           return;
         }
         this.soundMgr.playClick();
@@ -1137,6 +1738,7 @@ export class AppUI {
 
   private renderFinale(): void {
     this.isInGame = false;
+    this.activeScreen = 'finale';
     this.bridge.stopToIdle();
 
     const feastButtons = LEVELS.map(
@@ -1152,39 +1754,33 @@ export class AppUI {
       <div class="screen-full">
         <header class="map-header">
           <div class="map-header-top">
-            <div class="map-brand">🍲 Mâm Cơm Sum Họp</div>
-            <button class="btn btn-sm" id="finale-back" style="background:rgba(255,255,255,0.2);color:#fff;">← Bản Đồ</button>
+            <div class="map-brand">${t('feastHeader')}</div>
+            <button class="btn btn-sm" id="finale-back" style="background:rgba(255,255,255,0.2);color:#fff;">${t('backMap')}</button>
           </div>
         </header>
         <div class="map-scroll">
           <div class="recipe-section" style="text-align:center;">
-            <h2 class="folk-title" style="font-size:22px;margin-bottom:6px;">Hương Vị Ba Miền Đoàn Tụ</h2>
-            <p>
-              Nhờ <strong>Bé Gạo</strong>, cả 10 trang Sổ Bếp gia truyền đã trở về vẹn nguyên. Gian bếp của Bà lại
-              rộn tiếng cười bên mâm cơm đủ đầy hương sắc Bắc – Trung – Nam.
-            </p>
+            <h2 class="folk-title" style="font-size:22px;margin-bottom:6px;">${t('feastTitle')}</h2>
+            <p>${t('feastDesc')}</p>
           </div>
 
           <div class="feast-tray">
             <div class="feast-center">
               <div style="font-size:30px;">🟩 🥮 🟩</div>
-              <div style="font-size:13px;font-weight:800;letter-spacing:0.4px;">Bánh Chưng · Bánh Tét Cội Nguồn</div>
-              <div style="font-size:11px;opacity:0.9;">Chạm vào bất kỳ món nào bên dưới để xem lại công thức & lịch sử</div>
+              <div style="font-size:13px;font-weight:800;letter-spacing:0.4px;">${t('feastCenterTitle')}</div>
+              <div style="font-size:11px;opacity:0.9;">${t('feastCenterSub')}</div>
             </div>
             <div class="feast-grid">${feastButtons}</div>
           </div>
 
           <div class="recipe-section secret-box">
-            <h4>💌 Lời Nhắn Của Bà</h4>
-            <p>
-              "Từ hạt gạo nhỏ bé quê hương, cha ông ta đã tạo nên biết bao món ngon đậm đà bản sắc. Giữ được hương vị
-              là giữ được nếp nhà — dù đi đâu cũng luôn nhớ đường về mâm cơm sum họp."
-            </p>
+            <h4>${t('grandmaLetterTitle')}</h4>
+            <p>${t('grandmaLetterBody')}</p>
           </div>
 
           <div class="modal-actions" style="margin-top:4px;">
-            <button class="btn btn-gold" id="finale-endless">♾️ Chơi Bếp Vô Tận</button>
-            <button class="btn btn-primary" id="finale-map">🗺️ Về Bản Đồ</button>
+            <button class="btn btn-gold" id="finale-endless">${t('playEndlessBtn')}</button>
+            <button class="btn btn-primary" id="finale-map">${t('mapBtn')}</button>
           </div>
         </div>
       </div>
