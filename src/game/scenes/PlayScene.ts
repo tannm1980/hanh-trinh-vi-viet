@@ -9,6 +9,7 @@ import type { CharacterId, DecoyItem, IngredientItem, LevelConfig } from '../../
 import { GAME_WIDTH, PHYSICS, PLAYABLE_HEIGHT, PLAYER_X } from '../config';
 import type { GameBridge } from '../GameBridge';
 import { createCollectibleToken, drawObstacleColumn, drawSkyAndBackdrop, getObstacleWidth } from '../systems/ArtRenderer';
+import { createSeededRng, hashDateToSeed } from '../systems/DailySeed';
 import { PlayerActor } from '../systems/PlayerActor';
 import type { SoundManager } from '../systems/SoundManager';
 
@@ -107,6 +108,9 @@ export class PlayScene extends Phaser.Scene {
   private currentEndlessBiomeLabel = '';
   private activeChallenge: ChallengeInfo | null = null;
   private challengeBeaten = false;
+  private dailyDateKey: string | null = null;
+  private rng: () => number = Math.random;
+  private runDurationSec = 0;
 
   // Weather wind cycle
   private elapsedTime = 0;
@@ -131,8 +135,8 @@ export class PlayScene extends Phaser.Scene {
 
   create(): void {
     this.bridge.registerSceneHandlers({
-      startLevel: (levelId, charId, isFirstRun) => this.setupRun(getLocalizedLevel(getLevelById(levelId)), charId, false, isFirstRun, null),
-      startEndless: (charId, challenge) => this.setupRun(getLocalizedLevel(LEVELS[0]), charId, true, false, challenge),
+      startLevel: (levelId, charId, isFirstRun) => this.setupRun(getLocalizedLevel(getLevelById(levelId)), charId, false, isFirstRun, null, null),
+      startEndless: (charId, challenge, dailyDateKey) => this.setupRun(getLocalizedLevel(LEVELS[0]), charId, true, false, challenge, dailyDateKey),
       reviveEndless: () => this.performEndlessRevive(),
       setPaused: (paused) => this.setPausedState(paused),
       stopToIdle: () => this.clearToIdle()
@@ -253,17 +257,30 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
+  private rand(): number {
+    return this.rng();
+  }
+
+  private randInt(min: number, max: number): number {
+    if (max <= min) return min;
+    return min + Math.floor(this.rand() * (max - min + 1));
+  }
+
   private setupRun(
     level: LevelConfig,
     charId: CharacterId,
     isEndless: boolean,
     isFirstRun: boolean,
-    challenge: ChallengeInfo | null
+    challenge: ChallengeInfo | null,
+    dailyDateKey: string | null
   ): void {
     this.currentLevel = level;
     this.currentCharId = charId;
     this.isEndless = isEndless;
     this.isFirstRunPractice = isFirstRun && !isEndless;
+    this.dailyDateKey = isEndless ? dailyDateKey : null;
+    this.rng = isEndless && dailyDateKey ? createSeededRng(hashDateToSeed(dailyDateKey)) : Math.random;
+    this.runDurationSec = 0;
 
     this.collectedIds = [];
     this.recipeSpawned = false;
@@ -303,8 +320,14 @@ export class PlayScene extends Phaser.Scene {
 
     const endlessTitle = challenge
       ? t('canvasChallengeTitle', { score: challenge.targetScore, name: challenge.challengerName.toUpperCase() })
-      : t('canvasEndlessTitle');
-    const endlessSubtitle = challenge ? t('canvasChallengeSub') : t('canvasEndlessSub');
+      : this.dailyDateKey
+        ? t('canvasDailyTitle', { date: this.dailyDateKey })
+        : t('canvasEndlessTitle');
+    const endlessSubtitle = challenge
+      ? t('canvasChallengeSub')
+      : this.dailyDateKey
+        ? t('canvasDailySub')
+        : t('canvasEndlessSub');
 
     this.readyBanner = this.createBanner(
       this.isFirstRunPractice ? t('canvasTapFirst') : isEndless ? endlessTitle : t('canvasTapStart'),
@@ -608,6 +631,7 @@ export class PlayScene extends Phaser.Scene {
     }
 
     // Update Magnet timer
+    this.runDurationSec += dt;
     if (this.magnetTimerMs > 0) {
       const prevSec = Math.ceil(this.magnetTimerMs / 1000);
       this.magnetTimerMs = Math.max(0, this.magnetTimerMs - deltaMs);
@@ -846,11 +870,11 @@ export class PlayScene extends Phaser.Scene {
     const gapHeight = tierParams ? tierParams.gapHeight : this.currentLevel.gapHeight + storyAssistGap;
     const minCenter = 128 + gapHeight / 2;
     const maxCenter = PLAYABLE_HEIGHT - 96 - gapHeight / 2;
-    const baseGapY = Phaser.Math.Between(Math.round(minCenter), Math.round(maxCenter));
+    const baseGapY = this.randInt(Math.round(minCenter), Math.round(maxCenter));
 
     let moveAmplitude = 0;
     if (tierParams) {
-      if (tierParams.movingChance > 0 && Math.random() < tierParams.movingChance) {
+      if (tierParams.movingChance > 0 && this.rand() < tierParams.movingChance) {
         moveAmplitude = tierParams.tier >= 4 ? 32 : 24;
       }
     } else if (this.currentLevel.movingObstacles && this.columnCounter >= 2) {
@@ -902,41 +926,41 @@ export class PlayScene extends Phaser.Scene {
   ): void {
     // Occasional Shield or Magnet power-up (starting around column 4)
     if (this.columnCounter >= 4 && this.columnCounter % 7 === 0) {
-      const spawnShield = !this.hasShield && Math.random() < 0.55;
+      const spawnShield = !this.hasShield && this.rand() < 0.55;
       this.spawnToken(x, gapY, spawnShield ? 'shield' : 'magnet');
       return;
     }
 
-    const randomLevel = getLocalizedLevel(LEVELS[Phaser.Math.Between(0, LEVELS.length - 1)]);
-    const ing = randomLevel.ingredients[Phaser.Math.Between(0, randomLevel.ingredients.length - 1)];
+    const randomLevel = getLocalizedLevel(LEVELS[this.randInt(0, LEVELS.length - 1)]);
+    const ing = randomLevel.ingredients[this.randInt(0, randomLevel.ingredients.length - 1)];
 
     if (tierParams.allowBonusScroll && this.columnCounter % 5 === 0) {
-      const edgeOffset = (Math.random() < 0.5 ? -1 : 1) * Math.min(58, gapHeight * 0.32);
+      const edgeOffset = (this.rand() < 0.5 ? -1 : 1) * Math.min(58, gapHeight * 0.32);
       this.spawnToken(x, gapY + edgeOffset, 'bonus_scroll');
       return;
     }
 
-    const spawnGolden = tierParams.allowGolden && Math.random() < 0.34;
-    const spawnDecoy = tierParams.allowDecoys && Math.random() < 0.36;
+    const spawnGolden = tierParams.allowGolden && this.rand() < 0.34;
+    const spawnDecoy = tierParams.allowDecoys && this.rand() < 0.36;
 
     const allDecoys = LEVELS.flatMap((l) => getLocalizedLevel(l).decoys);
-    const randomDecoy = allDecoys[Phaser.Math.Between(0, allDecoys.length - 1)];
+    const randomDecoy = allDecoys[this.randInt(0, allDecoys.length - 1)];
 
     if (spawnGolden && spawnDecoy && randomDecoy) {
       const offset = Math.min(56, gapHeight * 0.3);
-      const topReward = Math.random() < 0.5;
+      const topReward = this.rand() < 0.5;
       this.spawnToken(x, topReward ? gapY - offset : gapY + offset, 'golden', ing);
       this.spawnToken(x + 10, topReward ? gapY + offset : gapY - offset, 'decoy', undefined, randomDecoy);
     } else if (spawnGolden) {
-      const offset = (Math.random() < 0.5 ? -1 : 1) * Math.min(54, gapHeight * 0.29);
+      const offset = (this.rand() < 0.5 ? -1 : 1) * Math.min(54, gapHeight * 0.29);
       this.spawnToken(x, gapY + offset, 'golden', ing);
     } else if (spawnDecoy && randomDecoy) {
       const offset = Math.min(50, gapHeight * 0.27);
-      const topIng = Math.random() < 0.5;
+      const topIng = this.rand() < 0.5;
       this.spawnToken(x, topIng ? gapY - offset * 0.65 : gapY + offset * 0.65, 'ingredient', ing);
       this.spawnToken(x + 10, topIng ? gapY + offset : gapY - offset, 'decoy', undefined, randomDecoy);
     } else {
-      const jitter = Phaser.Math.Between(-20, 20);
+      const jitter = this.randInt(-20, 20);
       this.spawnToken(x, gapY + jitter, 'ingredient', ing);
     }
   }
@@ -1223,7 +1247,9 @@ export class PlayScene extends Phaser.Scene {
         maxCombo: this.endlessMaxCombo,
         biomeLabel: this.currentEndlessBiomeLabel,
         challengeBeaten: this.challengeBeaten,
-        canOfferRevive: !this.endlessRevivedOnce && this.endlessScore >= 10
+        canOfferRevive: !this.endlessRevivedOnce && this.endlessScore >= 10,
+        durationSec: Math.max(1, Math.round(this.runDurationSec)),
+        dailyDateKey: this.dailyDateKey ?? undefined
       });
       return;
     }
@@ -1507,6 +1533,7 @@ export class PlayScene extends Phaser.Scene {
       endlessBiomeLabel: this.currentEndlessBiomeLabel,
       hasShield: this.hasShield,
       magnetSecLeft: Math.ceil(this.magnetTimerMs / 1000),
+      dailyDateKey: this.dailyDateKey ?? undefined,
       challengeTarget: this.activeChallenge?.targetScore,
       challengeName: this.activeChallenge?.challengerName,
       challengeBeaten: this.challengeBeaten,

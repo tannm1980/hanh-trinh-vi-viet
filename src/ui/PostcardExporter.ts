@@ -501,8 +501,8 @@ export async function generateDishPostcard(rawLevel: LevelConfig, stars: number)
   ctx.font = '700 22px "Be Vietnam Pro", "Segoe UI", sans-serif';
   ctx.fillText(
     en
-      ? 'Discover Authentic Vietnamese Cuisine · Flavors of Vietnam'
-      : 'Khám phá tinh hoa ẩm thực ba miền · Hành Trình Vị Việt',
+      ? 'Play free at flavors.gaohop.com · GaoHop Studio'
+      : 'Chơi miễn phí tại flavors.gaohop.com · GaoHop Studio',
     W / 2,
     998
   );
@@ -604,11 +604,11 @@ export async function generateEndlessPostcard(
   );
 
   ctx.fillStyle = '#8a5f1e';
-  ctx.font = '700 25px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.font = '700 24px "Be Vietnam Pro", "Segoe UI", sans-serif';
   ctx.fillText(
     en
-      ? `Can you beat this record with ${heroName}?`
-      : `Bạn có vượt qua được kỷ lục này cùng ${heroName} không?`,
+      ? `Beat this record with ${heroName} at flavors.gaohop.com!`
+      : `Vượt kỷ lục này cùng ${heroName} tại flavors.gaohop.com!`,
     W / 2,
     956
   );

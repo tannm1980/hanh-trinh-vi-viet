@@ -207,7 +207,29 @@ const DICT = {
     toastBeatChallenge: '🏆 ĐÃ ĐÁNH BẠI KỶ LỤC {score}Đ CỦA {name}!',
     toastNotEnoughCoins: 'Cần thêm {need} Xu Bếp để mở khóa!',
     toastCharUnlocked: '🎉 Đã mở khóa nhân vật {name}!',
-    toastQuestClaimed: '💰 Đã nhận +{reward} Xu Bếp!'
+    toastQuestClaimed: '💰 Đã nhận +{reward} Xu Bếp!',
+    // v1.2 Daily Seeded Run, Leaderboard & GaoHop Studio
+    dailyRunBtn: '📅 Thử Thách Ngày',
+    dailyStripTitle: '📅 Thử Thách Hôm Nay ({date})',
+    dailyStripSub: 'Cùng 1 đường bay chung toàn cầu · Kỷ lục hôm nay: {best}đ',
+    leaderboardBtn: '🏆 Bảng Xếp Hạng',
+    leaderboardTitle: '🏆 Top Bếp Trưởng',
+    lbTabDaily: '📅 Hôm Nay',
+    lbTabAllTime: '👑 Toàn Thời Gian',
+    lbLoading: 'Đang tải bảng xếp hạng...',
+    lbEmpty: 'Chưa có kỷ lục nào — hãy là người đầu tiên ghi danh!',
+    lbOfflineNote: 'Chế độ lưu kỷ lục máy (sẽ tự đồng bộ khi máy chủ BXH mở).',
+    lbOnlineNote: 'Bảng xếp hạng toàn cầu trực tuyến · gaohop.com',
+    lbSubmitBtn: '🏆 Ghi Danh Bảng Xếp Hạng',
+    lbSubmitTitle: '🏆 Ghi Danh Top Bếp Trưởng',
+    lbSubmitDesc: 'Nhập biệt danh ngắn (không dùng tên thật) để lưu kỷ lục {score}đ:',
+    lbSubmitConfirm: '🚀 Gửi Điểm',
+    lbSubmittedOnline: '🏆 Đã ghi danh thành công! Hạng hiện tại: #{rank}',
+    lbSubmittedLocal: '🏆 Đã lưu kỷ lục {score}đ vào bảng thành tích!',
+    hudDailyTitle: '📅 Thử Thách Ngày · Tầng {tier}',
+    canvasDailyTitle: '📅 THỬ THÁCH NGÀY ({date})!',
+    canvasDailySub: 'Đường bay chung giống hệt nhau cho mọi người chơi hôm nay — chạm để đua Top!',
+    studioMoreLink: '🌾 GaoHop Studio'
   },
   en: {
     gameTitle: 'Flavors of Vietnam',
@@ -405,7 +427,29 @@ const DICT = {
     toastBeatChallenge: '🏆 YOU BEAT {name}’S {score} PT RECORD!',
     toastNotEnoughCoins: 'Need {need} more Kitchen Coins to unlock!',
     toastCharUnlocked: '🎉 Unlocked {name}!',
-    toastQuestClaimed: '💰 Claimed +{reward} Kitchen Coins!'
+    toastQuestClaimed: '💰 Claimed +{reward} Kitchen Coins!',
+    // v1.2 Daily Seeded Run, Leaderboard & GaoHop Studio
+    dailyRunBtn: '📅 Daily Run',
+    dailyStripTitle: '📅 Daily Kitchen Run ({date})',
+    dailyStripSub: 'Same global course today · Your best: {best} pts',
+    leaderboardBtn: '🏆 Top Chefs',
+    leaderboardTitle: '🏆 Top Chefs Leaderboard',
+    lbTabDaily: '📅 Today',
+    lbTabAllTime: '👑 All-Time',
+    lbLoading: 'Loading leaderboard...',
+    lbEmpty: 'No scores yet — be the first chef on the board!',
+    lbOfflineNote: 'Local high-score board (syncs automatically when online).',
+    lbOnlineNote: 'Live global leaderboard · gaohop.com',
+    lbSubmitBtn: '🏆 Post Score to Leaderboard',
+    lbSubmitTitle: '🏆 Join Top Chefs',
+    lbSubmitDesc: 'Enter a fun nickname to submit your {score} pt score:',
+    lbSubmitConfirm: '🚀 Submit Score',
+    lbSubmittedOnline: '🏆 Submitted! Current rank: #{rank}',
+    lbSubmittedLocal: '🏆 Saved {score} pts to your Chef Board!',
+    hudDailyTitle: '📅 Daily Run · Tier {tier}',
+    canvasDailyTitle: '📅 DAILY KITCHEN RUN ({date})!',
+    canvasDailySub: 'Everyone worldwide flies this exact same course today — tap to compete!',
+    studioMoreLink: '🌾 GaoHop Studio'
   }
 } as const;
 

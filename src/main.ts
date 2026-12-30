@@ -5,6 +5,7 @@ import { GameBridge } from './game/GameBridge';
 import { PlayScene } from './game/scenes/PlayScene';
 import { SoundManager } from './game/systems/SoundManager';
 import { setLang } from './i18n';
+import { PlatformSDK } from './platform/PlatformSDK';
 import { SaveManager } from './state/SaveManager';
 import { AppUI } from './ui/AppUI';
 
@@ -20,6 +21,11 @@ const saveMgr = new SaveManager();
 setLang(saveMgr.getLang());
 
 const soundMgr = new SoundManager(saveMgr.getData().muted, saveMgr.getData().bgmMuted);
+
+// Initialize CrazyGames / Poki SDK if hosted inside a game portal
+PlatformSDK.init((portalMuted) => {
+  soundMgr.setTabHidden(portalMuted);
+});
 
 let appUI: AppUI;
 

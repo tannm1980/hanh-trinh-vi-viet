@@ -1,7 +1,7 @@
 {
-  "name": "Hành Trình Vị Việt",
-  "short_name": "Vị Việt",
-  "description": "Cùng Bé Gạo khám phá 10 món ăn đặc sản, công thức và lịch sử ẩm thực ba miền Việt Nam.",
+  "name": "Flavors of Vietnam · GaoHop",
+  "short_name": "Flavors VN",
+  "description": "Cozy one-tap Vietnamese culinary folk adventure by GaoHop Studio.",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",

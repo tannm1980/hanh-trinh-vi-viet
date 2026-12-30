@@ -144,6 +144,8 @@ export interface SaveData {
   prologueSeen: boolean;
   tutorialSeen: boolean;
   endlessBestScore: number;
+  dailyBestDate: string;
+  dailyBestScore: number;
 }
 
 export interface HudSnapshot {
@@ -161,6 +163,7 @@ export interface HudSnapshot {
   endlessBiomeLabel?: string;
   hasShield?: boolean;
   magnetSecLeft?: number;
+  dailyDateKey?: string;
   challengeTarget?: number;
   challengeName?: string;
   challengeBeaten?: boolean;

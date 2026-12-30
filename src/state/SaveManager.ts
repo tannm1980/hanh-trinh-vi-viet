@@ -62,7 +62,9 @@ const DEFAULT_SAVE: SaveData = {
   testUnlockAll: false,
   prologueSeen: false,
   tutorialSeen: false,
-  endlessBestScore: 0
+  endlessBestScore: 0,
+  dailyBestDate: '',
+  dailyBestScore: 0
 };
 
 export class SaveManager {
@@ -286,10 +288,27 @@ export class SaveManager {
     return this.data.testUnlockAll;
   }
 
-  recordEndlessRun(score: number, maxCombo: number): { isNewBest: boolean; coinsAwarded: number; newlyUnlockedChars: CharacterId[] } {
+  getDailyBest(dateKey: string): number {
+    return this.data.dailyBestDate === dateKey ? this.data.dailyBestScore : 0;
+  }
+
+  recordEndlessRun(
+    score: number,
+    maxCombo: number,
+    dailyDateKey?: string
+  ): { isNewBest: boolean; isNewDailyBest: boolean; coinsAwarded: number; newlyUnlockedChars: CharacterId[] } {
     const isNewBest = score > this.data.endlessBestScore;
     if (isNewBest) {
       this.data.endlessBestScore = score;
+    }
+    let isNewDailyBest = false;
+    if (dailyDateKey) {
+      const prevDaily = this.data.dailyBestDate === dailyDateKey ? this.data.dailyBestScore : 0;
+      if (score > prevDaily) {
+        this.data.dailyBestDate = dailyDateKey;
+        this.data.dailyBestScore = score;
+        isNewDailyBest = true;
+      }
     }
     const coinsAwarded = Math.min(120, Math.floor(score * 1.2) + maxCombo * 3);
     this.data.coins += coinsAwarded;
@@ -298,7 +317,7 @@ export class SaveManager {
     }
     const newlyUnlockedChars = this.syncMilestoneCharacterUnlocks();
     this.persist();
-    return { isNewBest, coinsAwarded, newlyUnlockedChars };
+    return { isNewBest, isNewDailyBest, coinsAwarded, newlyUnlockedChars };
   }
 
   resetProgress(): void {

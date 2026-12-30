@@ -9,9 +9,11 @@ import {
 import { getLevelById, LEVELS } from '../data/levels';
 import { getChefRank, getNextChefRank, getRankTitle } from '../data/ranks';
 import type { EndlessResult, GameBridge, ToastKind } from '../game/GameBridge';
+import { getUtcDateKey } from '../game/systems/DailySeed';
 import type { SoundManager } from '../game/systems/SoundManager';
 import { getLang, setLang, t } from '../i18n';
 import { getLocalizedLevel } from '../i18n/levelsEn';
+import { fetchLeaderboard, type LeaderboardMode, submitLeaderboardScore } from '../net/LeaderboardClient';
 import { PlatformSDK } from '../platform/PlatformSDK';
 import {
   type ChallengeInfo,
@@ -55,6 +57,7 @@ export class AppUI {
   private isInGame = false;
   private activeScreen: 'prologue' | 'map' | 'cookbook' | 'finale' = 'prologue';
   private incomingChallenge: ChallengeInfo | null = null;
+  private lastRunDailyDateKey: string | null = null;
   private devModeEnabled = false;
 
   constructor(root: HTMLElement, toastRoot: HTMLElement, bridge: GameBridge, saveMgr: SaveManager, soundMgr: SoundManager) {
@@ -286,14 +289,18 @@ export class AppUI {
   }
 
   private finalizeEndlessGameOver(result: EndlessResult): void {
-    const { score, maxCombo, biomeLabel, challengeBeaten } = result;
-    const { isNewBest, coinsAwarded, newlyUnlockedChars } = this.saveMgr.recordEndlessRun(score, maxCombo);
+    const { score, maxCombo, biomeLabel, challengeBeaten, dailyDateKey } = result;
+    const { isNewBest, isNewDailyBest, coinsAwarded, newlyUnlockedChars } = this.saveMgr.recordEndlessRun(
+      score,
+      maxCombo,
+      dailyDateKey
+    );
     for (const cid of newlyUnlockedChars) {
       this.showToast(t('toastCharUnlocked', { name: getCharacterName(getCharacterDef(cid)) }), 'good');
     }
 
     const save = this.saveMgr.getData();
-    const best = save.endlessBestScore;
+    const best = dailyDateKey ? this.saveMgr.getDailyBest(dailyDateKey) : save.endlessBestScore;
     const charId = save.selectedCharacter;
     const rank = getChefRank(score);
     const rankTitle = getRankTitle(rank);
@@ -322,7 +329,9 @@ export class AppUI {
       <div class="screen-backdrop">
         <div class="modal-card" style="text-align:center;">
           <div class="mascot-emblem" style="width:74px;height:74px;margin:0 auto 6px;">${characterPortraitSvg(charId, true)}</div>
-          <p class="side-kicker" style="margin-bottom:2px;">${t('tierLabel')} ${rank.tier} · ${escapeHtml(biomeLabel).toUpperCase()}</p>
+          <p class="side-kicker" style="margin-bottom:2px;">${
+            dailyDateKey ? `📅 ${dailyDateKey} · ` : ''
+          }${t('tierLabel')} ${rank.tier} · ${escapeHtml(biomeLabel).toUpperCase()}</p>
           <h2 class="folk-title" style="font-size:21px;">${rank.icon} ${rankTitle}</h2>
           ${challengeBanner}
           ${unlockBanner}
@@ -346,7 +355,7 @@ export class AppUI {
             </div>
           </div>
 
-          ${isNewBest ? `<p style="font-size:12px;font-weight:800;color:var(--bamboo);margin:3px 0;">${t('newPersonalBest')}</p>` : ''}
+          ${isNewBest || isNewDailyBest ? `<p style="font-size:12px;font-weight:800;color:var(--bamboo);margin:3px 0;">${t('newPersonalBest')}</p>` : ''}
           ${
             nextRank
               ? `<p style="font-size:11.8px;color:var(--ink-soft);margin:3px 0 8px;">
@@ -357,15 +366,22 @@ export class AppUI {
                 </p>`
           }
 
-          <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
-            <button class="btn btn-play-hero" id="endless-retry" style="padding:12px 16px;font-size:15px;">
+          <div style="display:flex;flex-direction:column;gap:7px;margin-top:6px;">
+            <button class="btn btn-play-hero" id="endless-retry" style="padding:11px 16px;font-size:15px;">
               ${t('playAgainFast')}
             </button>
-            <button class="btn btn-primary" id="endless-challenge" style="padding:10px 14px;font-size:13px;">
+            ${
+              score >= 1
+                ? `<button class="btn btn-gold" id="endless-submit-lb" style="padding:9px 14px;font-size:13px;">
+                    ${t('lbSubmitBtn')}
+                  </button>`
+                : ''
+            }
+            <button class="btn btn-primary" id="endless-challenge" style="padding:9px 14px;font-size:12.5px;">
               ${challengeBeaten ? t('sendReplyChallenge') : t('createChallengeLink')}
             </button>
             <div class="modal-actions" style="margin-top:0;">
-              <button class="btn btn-gold" id="endless-share">${t('shareImgBtn')}</button>
+              <button class="btn btn-secondary" id="endless-share">${t('shareImgBtn')}</button>
               <button class="btn btn-secondary" id="endless-map">${t('mapBtn')}</button>
             </div>
           </div>
@@ -380,7 +396,11 @@ export class AppUI {
     });
     this.root.querySelector('#endless-retry')?.addEventListener('click', () => {
       this.soundMgr.playClick();
-      this.launchEndless();
+      this.launchEndless(dailyDateKey ?? null);
+    });
+    this.root.querySelector('#endless-submit-lb')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      this.openLeaderboardSubmitModal(result);
     });
     this.root.querySelector('#endless-challenge')?.addEventListener('click', () => {
       this.soundMgr.playClick();
@@ -395,6 +415,160 @@ export class AppUI {
         this.showToast(getLang() === 'en' ? 'Unable to generate postcard image.' : 'Không thể tạo ảnh Bưu Thiếp.', 'warn');
       }
     });
+  }
+
+  /** Custom in-game modal to submit Endless / Daily score anonymously to Top Chefs Leaderboard */
+  private openLeaderboardSubmitModal(result: EndlessResult): void {
+    document.getElementById('custom-dialog-modal')?.remove();
+    const savedName = getSavedPlayerName() || t('challengeDefaultName');
+    const mode: LeaderboardMode = result.dailyDateKey ? 'daily' : 'alltime';
+    const dateKey = result.dailyDateKey ?? getUtcDateKey();
+
+    const overlay = document.createElement('div');
+    overlay.className = 'screen-backdrop';
+    overlay.id = 'custom-dialog-modal';
+    overlay.style.zIndex = '58';
+
+    overlay.innerHTML = `
+      <div class="modal-card" style="text-align:center;">
+        <h2 class="folk-title" style="font-size:20px;margin-bottom:6px;">${t('lbSubmitTitle')}</h2>
+        <p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 12px;">
+          ${t('lbSubmitDesc', { score: result.score })}
+        </p>
+        <input
+          type="text"
+          id="lb-name-input"
+          class="modal-input"
+          maxlength="24"
+          value="${escapeHtml(savedName)}"
+          placeholder="${escapeHtml(t('challengeDefaultName'))}"
+        />
+        <div class="modal-actions" style="margin-top:14px;">
+          <button class="btn btn-secondary" id="lb-sub-cancel">${t('cancelBtn')}</button>
+          <button class="btn btn-primary" id="lb-sub-confirm">${t('lbSubmitConfirm')}</button>
+        </div>
+      </div>
+    `;
+    this.root.appendChild(overlay);
+
+    const input = overlay.querySelector<HTMLInputElement>('#lb-name-input');
+    input?.focus();
+    input?.select();
+
+    overlay.querySelector('#lb-sub-cancel')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      overlay.remove();
+    });
+
+    overlay.querySelector('#lb-sub-confirm')?.addEventListener('click', async () => {
+      this.soundMgr.playClick();
+      const nickname = input?.value.trim() || t('challengeDefaultName');
+      savePlayerName(nickname);
+      overlay.remove();
+
+      const res = await submitLeaderboardScore({
+        nickname,
+        score: result.score,
+        maxCombo: result.maxCombo,
+        charId: this.saveMgr.getData().selectedCharacter,
+        durationSec: result.durationSec,
+        mode,
+        dateKey
+      });
+
+      this.showToast(
+        res.online && res.rank
+          ? t('lbSubmittedOnline', { rank: res.rank })
+          : t('lbSubmittedLocal', { score: result.score }),
+        'good'
+      );
+      this.renderLeaderboardModal(mode);
+    });
+  }
+
+  /** Anonymous Global & Daily Top Chefs Leaderboard Modal (with graceful offline/portal fallback) */
+  private renderLeaderboardModal(initialMode: LeaderboardMode = 'daily'): void {
+    document.getElementById('leaderboard-modal')?.remove();
+    const today = getUtcDateKey();
+
+    const overlay = document.createElement('div');
+    overlay.className = 'screen-backdrop';
+    overlay.id = 'leaderboard-modal';
+    overlay.style.zIndex = '54';
+
+    overlay.innerHTML = `
+      <div class="modal-card modal-card-sticky">
+        <div class="modal-scroll-body">
+          <h2 class="folk-title" style="font-size:20px;text-align:center;margin-bottom:8px;">${t('leaderboardTitle')}</h2>
+          <div class="lb-tabs">
+            <button class="lb-tab ${initialMode === 'daily' ? 'active' : ''}" data-lb-mode="daily">${t('lbTabDaily')} (${today.slice(5)})</button>
+            <button class="lb-tab ${initialMode === 'alltime' ? 'active' : ''}" data-lb-mode="alltime">${t('lbTabAllTime')}</button>
+          </div>
+          <div id="lb-content" style="text-align:center;padding:18px 8px;font-size:12.5px;color:var(--ink-soft);">
+            ${t('lbLoading')}
+          </div>
+        </div>
+        <div class="modal-sticky-footer">
+          <button class="btn btn-primary" id="lb-close" style="width:100%;">${t('closeBtn')}</button>
+        </div>
+      </div>
+    `;
+
+    this.root.appendChild(overlay);
+
+    const loadMode = async (mode: LeaderboardMode) => {
+      overlay.querySelectorAll<HTMLButtonElement>('.lb-tab').forEach((b) => {
+        b.classList.toggle('active', b.dataset.lbMode === mode);
+      });
+      const content = overlay.querySelector('#lb-content');
+      if (content) {
+        content.innerHTML = `<div style="padding:18px 8px;font-size:12.5px;color:var(--ink-soft);">${t('lbLoading')}</div>`;
+      }
+      const { entries, online } = await fetchLeaderboard(mode, today);
+      if (!content || !overlay.isConnected) return;
+
+      if (entries.length === 0) {
+        content.innerHTML = `
+          <div style="padding:20px 8px;font-size:12.5px;color:var(--ink-soft);">${t('lbEmpty')}</div>
+          <p class="lb-note">${online ? t('lbOnlineNote') : t('lbOfflineNote')}</p>
+        `;
+        return;
+      }
+
+      const rowsHtml = entries
+        .map((item, idx) => {
+          const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+          return `
+            <div class="lb-row ${idx < 3 ? 'is-top' : ''}">
+              <div class="lb-rank">${medal}</div>
+              <div class="lb-avatar">${characterPortraitSvg(item.charId, false)}</div>
+              <div class="lb-name">${escapeHtml(item.nickname)}</div>
+              <div class="lb-score">${item.score}${t('ptsShort')}</div>
+            </div>
+          `;
+        })
+        .join('');
+
+      content.innerHTML = `
+        <div class="lb-list">${rowsHtml}</div>
+        <p class="lb-note">${online ? t('lbOnlineNote') : t('lbOfflineNote')}</p>
+      `;
+    };
+
+    overlay.querySelectorAll<HTMLButtonElement>('.lb-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.soundMgr.playClick();
+        const mode = (btn.dataset.lbMode as LeaderboardMode) || 'daily';
+        void loadMode(mode);
+      });
+    });
+
+    overlay.querySelector('#lb-close')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      overlay.remove();
+    });
+
+    void loadMode(initialMode);
   }
 
   /** Custom in-game modal replacing window.prompt() (required for CrazyGames / Poki approval) */
@@ -996,6 +1170,7 @@ export class AppUI {
               ${t('questsBtn')}
               ${claimableQuests > 0 ? `<span class="badge-dot">${claimableQuests}</span>` : ''}
             </button>
+            <button class="btn btn-sm" id="btn-leaderboard">${t('leaderboardBtn')}</button>
           </div>
           <div class="map-toolbar">
             <button class="btn btn-sm" id="btn-bgm">${save.bgmMuted ? t('bgmOff') : t('bgmOn')}</button>
@@ -1048,6 +1223,25 @@ export class AppUI {
             </span>
           </button>
 
+          <button class="daily-strip-card ${endlessUnlocked ? '' : 'locked'}" id="btn-daily-top">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <div style="font-size:24px;flex-shrink:0;">${endlessUnlocked ? '📅' : '🔒'}</div>
+              <div style="min-width:0;text-align:left;">
+                <div style="font-size:12.5px;font-weight:800;color:#1e4d24;">${t('dailyStripTitle', { date: getUtcDateKey() })}</div>
+                <div style="font-size:11px;color:#395e3d;">
+                  ${
+                    endlessUnlocked
+                      ? t('dailyStripSub', { best: this.saveMgr.getDailyBest(getUtcDateKey()) })
+                      : t('endlessStripLocked')
+                  }
+                </div>
+              </div>
+            </div>
+            <span class="play-pill" style="margin-top:0;background:${endlessUnlocked ? '#3f7a44' : '#8a7a6a'};color:#fff;">
+              ${endlessUnlocked ? t('playAction') : t('lockedLabel')}
+            </span>
+          </button>
+
           ${renderGroup('bac', t('act1Title'), t('act1Desc'))}
           ${renderGroup('trung', t('act2Title'), t('act2Desc'))}
           ${renderGroup('nam', t('act3Title'), t('act3Desc'))}
@@ -1068,7 +1262,12 @@ export class AppUI {
           </section>
 
           <footer class="map-footer">
-            <span>${t('gameTitle')} v1.1</span>
+            <span>${t('gameTitle')} v1.2</span>
+            ${
+              !PlatformSDK.isPortalBuild()
+                ? `<span> · </span><a href="https://gaohop.com/" target="_blank" rel="noopener" class="footer-link">${t('studioMoreLink')}</a>`
+                : ''
+            }
             <span> · </span>
             <button id="btn-feedback" class="footer-link">${t('feedbackBtn')}</button>
             <span> · </span>
@@ -1113,6 +1312,11 @@ export class AppUI {
     this.root.querySelector('#btn-quests')?.addEventListener('click', () => {
       this.soundMgr.playClick();
       this.renderQuestsModal();
+    });
+
+    this.root.querySelector('#btn-leaderboard')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      this.renderLeaderboardModal('daily');
     });
 
     this.root.querySelector('#btn-tutorial')?.addEventListener('click', () => {
@@ -1167,7 +1371,16 @@ export class AppUI {
         return;
       }
       this.soundMgr.playClick();
-      this.launchEndless();
+      this.launchEndless(null);
+    });
+
+    this.root.querySelector('#btn-daily-top')?.addEventListener('click', () => {
+      if (!endlessUnlocked) {
+        this.showToast(t('endlessStripLocked'), 'info');
+        return;
+      }
+      this.soundMgr.playClick();
+      this.launchEndless(getUtcDateKey());
     });
 
     this.root.querySelector('#btn-endless')?.addEventListener('click', () => {
@@ -1348,10 +1561,11 @@ export class AppUI {
     this.bridge.startLevel(levelId, this.saveMgr.getData().selectedCharacter, isFirstRun);
   }
 
-  private launchEndless(): void {
+  private launchEndless(dailyDateKey: string | null = null): void {
     this.isInGame = true;
+    this.lastRunDailyDateKey = dailyDateKey;
     this.root.innerHTML = '';
-    this.bridge.startEndless(this.saveMgr.getData().selectedCharacter, this.incomingChallenge);
+    this.bridge.startEndless(this.saveMgr.getData().selectedCharacter, dailyDateKey ? null : this.incomingChallenge, dailyDateKey);
   }
 
   private renderHud(): void {
@@ -1410,7 +1624,9 @@ export class AppUI {
           <div>
             <div class="hud-dish-title">${
               hud.isEndless
-                ? t('hudEndlessTitle', { tier: endlessRank?.tier ?? 1 })
+                ? hud.dailyDateKey
+                  ? t('hudDailyTitle', { tier: endlessRank?.tier ?? 1 })
+                  : t('hudEndlessTitle', { tier: endlessRank?.tier ?? 1 })
                 : `${t('levelPrefix')} ${hud.levelId}: ${hud.dishName}`
             }</div>
             <div class="hud-sub-badge">${
@@ -1483,7 +1699,7 @@ export class AppUI {
     pauseEl.querySelector('#pause-restart')?.addEventListener('click', () => {
       this.soundMgr.playClick();
       if (this.activeHud?.isEndless) {
-        this.launchEndless();
+        this.launchEndless(this.lastRunDailyDateKey);
       } else if (this.activeHud) {
         this.launchLevel(this.activeHud.levelId, false);
       }

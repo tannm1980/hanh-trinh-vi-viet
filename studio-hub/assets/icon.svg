@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#fff7df" />
+      <stop offset="65%" stop-color="#f0dfba" />
+      <stop offset="100%" stop-color="#c9953c" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#9e231b" />
+  <circle cx="256" cy="256" r="214" fill="url(#bg)" stroke="#f2c14e" stroke-width="14" />
+  <g transform="translate(274 282) scale(1.75)">
+    <g fill="#5fbf4a" stroke="#1f5a2a" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M-40 8C-95-5-100-45-92-52C-60-55-38-25-40 8Z" />
+      <path d="M-90-48L-45 4" fill="none" />
+    </g>
+    <g>
+      <path d="M0-62C38-62 56-22 52 16C48 52 24 66-2 66C-32 66-54 46-52 10C-50-30-34-62 0-62Z" fill="#fffaf0" stroke="#5a3a22" stroke-width="4.2" />
+      <circle cx="-24" cy="20" r="9" fill="#ff9d76" />
+      <circle cx="30" cy="20" r="9" fill="#ff9d76" />
+      <circle cx="-10" cy="0" r="7" fill="#33200f" />
+      <circle cx="22" cy="0" r="7" fill="#33200f" />
+      <circle cx="-8" cy="-3" r="2.5" fill="#fff" />
+      <circle cx="24" cy="-3" r="2.5" fill="#fff" />
+      <path d="M-4 18Q6 30 16 18" fill="none" stroke="#33200f" stroke-width="4" stroke-linecap="round" />
+      <path d="M-50 36Q0 58 50 36" fill="none" stroke="#d9483b" stroke-width="11" stroke-linecap="round" />
+      <path d="M26 46l14 30M36 44l18 26" stroke="#e9a23b" stroke-width="8" stroke-linecap="round" />
+    </g>
+    <g stroke="#8a5f1e" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M-72-38L0-100L72-38Q0-18-72-38Z" fill="#f2cf72" />
+      <path d="M-48-50Q0-36 48-50M-24-72Q0-64 24-72" fill="none" />
+    </g>
+  </g>
+</svg>

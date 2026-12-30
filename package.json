@@ -1,13 +1,15 @@
 {
   "name": "hanh-trinh-vi-viet",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "package:itch": "npm run build && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-itch.ps1"
+    "package:itch": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-portal.ps1 -Portal itch",
+    "package:crazygames": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-portal.ps1 -Portal crazygames",
+    "package:poki": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-portal.ps1 -Portal poki"
   },
   "dependencies": {
     "phaser": "^3.88.2"

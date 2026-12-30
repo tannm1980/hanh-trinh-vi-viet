@@ -1,6 +1,18 @@
+param(
+  [ValidateSet('itch', 'crazygames', 'poki')]
+  [string]$Portal = 'itch'
+)
+
 $ErrorActionPreference = 'Stop'
+$env:VITE_PORTAL_MODE = $Portal
+
+Write-Output "Building Flavors of Vietnam for portal: $Portal ..."
+npm run build
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 $distDir = (Resolve-Path 'dist').Path
-$outZip = Join-Path (Get-Location).Path 'hanh-trinh-vi-viet-itch.zip'
+$zipName = if ($Portal -eq 'itch') { 'hanh-trinh-vi-viet-itch.zip' } else { "flavors-of-vietnam-$Portal.zip" }
+$outZip = Join-Path (Get-Location).Path $zipName
 
 if (Test-Path $outZip) {
   Remove-Item $outZip -Force
@@ -24,4 +36,4 @@ try {
   $zip.Dispose()
 }
 
-Write-Output "Created POSIX-compliant itch.io bundle: $outZip"
+Write-Output "Created POSIX-compliant $Portal bundle: $outZip"

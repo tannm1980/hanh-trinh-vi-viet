@@ -1,29 +1,26 @@
-# Hành Trình Vị Việt · Flavors of Vietnam (v1.1.0)
+# Flavors of Vietnam · Hành Trình Vị Việt (v1.2.0) — GaoHop Studio
 
-Game hành động một chạm (*one-tap flyer*) song ngữ **Việt – Anh** kết hợp khám phá **10 món ăn đặc sản ba miền Việt Nam**, nguyên liệu, cách làm và lịch sử ẩm thực.
+Game hành động một chạm (*one-tap folk flyer*) song ngữ **Việt – Anh** của **GaoHop Studio (`gaohop.com`)** kết hợp khám phá **10 món ăn đặc sản ba miền Việt Nam**, nguyên liệu, cách làm và lịch sử ẩm thực.
 
-## Điểm nổi bật bản phát hành v1.1.0
-- **Song ngữ Việt – Anh (`🇻🇳 VI / 🇬🇧 EN`)**: Chuyển đổi ngôn ngữ 1 chạm xuyên suốt giao diện, cả 10 thẻ công thức, HUD, chữ trên canvas, Link Thách Đấu và Bưu Thiếp PNG.
-- **5 Nhân vật dân gian Việt Nam**: *Bé Gạo*, *Cá Chép Đông Hồ*, *Chuồn Chuồn Tre*, *Đèn Lồng Hội An*, và *Chú Tễu Rối Nước* — giữ tư thế thẳng đứng sinh động, mở khóa qua Sao/Cột mốc hoặc **Xu Bếp (`🪙`)**.
-- **Nhiệm Vụ Ngày (3 Daily Quests)** + **Power-ups & Hồi sinh (Bếp Vô Tận)**: Khiên Nón Lá (`🛡️`), Nam Châm Hương Vị (`🧲`), và 1 lần Hồi sinh mỗi lượt bay (bằng Xu Bếp hoặc Rewarded Ad qua `PlatformSDK`).
-- **Nhạc nền ngũ cung 3 miền (BGM) tách biệt với SFX**: Tự động đổi giai điệu Bắc – Trung – Nam, tự động tắt tiếng & tạm dừng khi chuyển tab (`visibilitychange`).
-- **Sẵn sàng cho Web Portals**: Tích hợp sẵn `PlatformSDK` (CrazyGames / Poki / Web), loại bỏ hoàn toàn `window.prompt()` / `window.confirm()`, hỗ trợ đóng gói `.zip` 1 lệnh cho **itch.io**.
-- **10 tranh minh họa món ăn màu nước** thuần ẩm thực (`public/assets/dishes/`), **Bưu Thiếp PNG** tương thích tốt cả trên Zalo / Facebook WebView & iPhone/Android.
+## Điểm nổi bật bản phát hành v1.2.0
+- **Thương hiệu & Hệ sinh thái GaoHop Studio**:
+  - `studio-hub/`: Trang chủ tĩnh **GaoHop Studio** (`https://gaohop.com`) kèm `privacy.html` & `terms.html` đạt chuẩn duyệt cổng game & App Store.
+  - Game chạy tại `https://flavors.gaohop.com` với ảnh Open Graph `og-cover.jpg` siêu nhẹ (~169 KB) & chữ ký `flavors.gaohop.com` trên Bưu Thiếp PNG.
+- **Thử Thách Hôm Nay (Daily Seeded Kitchen Run)**: Đường bay đồng nhất theo ngày UTC (`Mulberry32 PRNG`) giúp mọi người chơi toàn cầu đua điểm công bằng mỗi ngày.
+- **Bảng Xếp Hạng Top Bếp Trưởng (Daily & All-Time)** + Backend **Cloudflare Workers + D1** (`workers/leaderboard/`): Lưu điểm ẩn danh, chống gian lận cơ bản phía server, hoạt động mượt cả khi offline/trên portal.
+- **Sẵn sàng cho mọi Web Portal (`itch.io`, `CrazyGames`, `Poki`)**: Tích hợp `PlatformSDK` với `isPortalBuild()` tự động ẩn link ngoài trên cổng game khó tính và 3 lệnh đóng gói `.zip` chuẩn POSIX.
+- **Toàn bộ nội dung v1.0–v1.1**: Song ngữ `VI / EN`, 10 tranh món ăn màu nước, 5 nhân vật dân gian mở khóa bằng Sao/Xu Bếp, 3 Nhiệm Vụ Ngày, Power-ups (`🛡️` Khiên Nón Lá, `🧲` Nam Châm), Hồi sinh 1 lần, nhạc nền ngũ cung 3 miền tách biệt SFX.
 
-## Chạy thử trên máy & điện thoại
+## Chạy thử & Đóng gói đa nền tảng
 ```bash
 npm install
 npm run dev
-```
-- Mở bản người chơi chuẩn: `http://localhost:5173/`
-- Mở chế độ QA / Thử nghiệm (mở khóa nhanh cả 10 màn & 5 nhân vật): `http://localhost:5173/?dev=1`
-- Test lời thách đấu bạn bè: `http://localhost:5173/?challenge=15&from=Chef`
 
-## Đóng gói Production & itch.io
-```bash
-# Build tĩnh cho Cloudflare Workers / Pages / Vercel
+# Build tĩnh chuẩn web (Cloudflare Workers -> flavors.gaohop.com)
 npm run build
 
-# Đóng gói sẵn file hanh-trinh-vi-viet-itch.zip để tải thẳng lên itch.io
-npm run package:itch
+# Đóng gói sẵn .zip chuẩn POSIX cho từng cổng game:
+npm run package:itch        # -> hanh-trinh-vi-viet-itch.zip
+npm run package:crazygames  # -> flavors-of-vietnam-crazygames.zip (nhúng CrazyGames SDK v3)
+npm run package:poki        # -> flavors-of-vietnam-poki.zip (nhúng Poki SDK)
 ```

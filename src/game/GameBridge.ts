@@ -9,6 +9,8 @@ export interface EndlessResult {
   biomeLabel: string;
   challengeBeaten: boolean;
   canOfferRevive: boolean;
+  durationSec: number;
+  dailyDateKey?: string;
 }
 
 export interface GameBridgeCallbacks {
@@ -22,7 +24,7 @@ export interface GameBridgeCallbacks {
 export class GameBridge {
   private callbacks: GameBridgeCallbacks;
   private startLevelHandler?: (levelId: number, charId: CharacterId, isFirstRun: boolean) => void;
-  private startEndlessHandler?: (charId: CharacterId, challenge: ChallengeInfo | null) => void;
+  private startEndlessHandler?: (charId: CharacterId, challenge: ChallengeInfo | null, dailyDateKey: string | null) => void;
   private reviveEndlessHandler?: () => void;
   private pauseHandler?: (paused: boolean) => void;
   private stopHandler?: () => void;
@@ -33,7 +35,7 @@ export class GameBridge {
 
   registerSceneHandlers(handlers: {
     startLevel: (levelId: number, charId: CharacterId, isFirstRun: boolean) => void;
-    startEndless: (charId: CharacterId, challenge: ChallengeInfo | null) => void;
+    startEndless: (charId: CharacterId, challenge: ChallengeInfo | null, dailyDateKey: string | null) => void;
     reviveEndless: () => void;
     setPaused: (paused: boolean) => void;
     stopToIdle: () => void;
@@ -49,8 +51,8 @@ export class GameBridge {
     this.startLevelHandler?.(levelId, charId, isFirstRun);
   }
 
-  startEndless(charId: CharacterId, challenge: ChallengeInfo | null = null): void {
-    this.startEndlessHandler?.(charId, challenge);
+  startEndless(charId: CharacterId, challenge: ChallengeInfo | null = null, dailyDateKey: string | null = null): void {
+    this.startEndlessHandler?.(charId, challenge, dailyDateKey);
   }
 
   reviveEndless(): void {

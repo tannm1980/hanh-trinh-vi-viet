@@ -1573,3 +1573,120 @@ kbd {
   text-decoration: underline;
   padding: 0;
 }
+
+/* v1.2 Daily Challenge Strip & Global Leaderboard Modal */
+.daily-strip-card {
+  width: 100%;
+  border: 1.5px solid #4f8556;
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, #f0faef 0%, #ddf0db 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.daily-strip-card.locked {
+  opacity: 0.7;
+}
+
+.lb-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.lb-tab {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(196, 146, 59, 0.45);
+  background: rgba(255, 252, 244, 0.8);
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.lb-tab.active {
+  background: var(--lacquer);
+  border-color: #f2c14e;
+  color: #fff8ea;
+}
+
+.lb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lb-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 252, 244, 0.94);
+  border: 1px solid rgba(196, 146, 59, 0.35);
+}
+
+.lb-row.is-top {
+  background: #fff8e2;
+  border-color: #d49b26;
+}
+
+.lb-rank {
+  width: 28px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--lacquer);
+  flex-shrink: 0;
+}
+
+.lb-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #f5e9cb;
+  border: 1.5px solid #c99438;
+  padding: 2px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lb-avatar svg {
+  width: 100%;
+  height: 100%;
+}
+
+.lb-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lb-score {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--lacquer);
+  white-space: nowrap;
+}
+
+.lb-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--ink-soft);
+  text-align: center;
+}
