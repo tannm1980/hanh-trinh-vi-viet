@@ -1154,93 +1154,65 @@ export class AppUI {
 
     this.root.innerHTML = `
       <div class="screen-full">
-        <header class="map-header">
+        <header class="map-header map-header-slim">
           <div class="map-header-top">
             <div class="map-brand">🌾 ${t('gameTitle')}</div>
-            <div class="map-stats">
-              <span class="stat-pill">📜 ${completed.length}/10</span>
-              <span class="stat-pill">⭐ ${totalStars}</span>
-              <span class="stat-pill">💰 ${save.coins}</span>
+            <div class="header-actions">
+              ${
+                this.devModeEnabled
+                  ? `<button class="hdr-chip ${save.testUnlockAll ? 'is-on' : ''}" id="btn-test-mode" title="Dev Unlock">🧪</button>`
+                  : ''
+              }
+              <button class="hdr-chip" id="btn-lang-map" title="Language">${langLabel}</button>
+              <button class="hdr-chip" id="btn-settings" title="Settings">⚙️</button>
             </div>
           </div>
-          <div class="map-toolbar">
-            <button class="btn btn-sm" id="btn-cookbook">${t('cookbookBtn')}</button>
-            <button class="btn btn-sm" id="btn-characters">${t('charactersBtn')}</button>
-            <button class="btn btn-sm" id="btn-quests" style="position:relative;">
-              ${t('questsBtn')}
-              ${claimableQuests > 0 ? `<span class="badge-dot">${claimableQuests}</span>` : ''}
-            </button>
-            <button class="btn btn-sm" id="btn-leaderboard">${t('leaderboardBtn')}</button>
-          </div>
-          <div class="map-toolbar">
-            <button class="btn btn-sm" id="btn-bgm">${save.bgmMuted ? t('bgmOff') : t('bgmOn')}</button>
-            <button class="btn btn-sm" id="btn-mute">${save.muted ? t('sfxOff') : t('sfxOn')}</button>
-            <button class="btn btn-sm" id="btn-tutorial">${t('guideBtn')}</button>
-            <button class="btn btn-sm" id="btn-lang-map">${langLabel}</button>
-            ${
-              this.devModeEnabled
-                ? `<button class="btn btn-sm ${save.testUnlockAll ? 'active-toggle' : ''}" id="btn-test-mode">
-                    🧪 ${save.testUnlockAll ? 'Dev: ON' : 'Dev'}
-                  </button>`
-                : ''
-            }
+          <div class="map-stat-bar">
+            <span class="stat-pill">📜 ${completed.length}/10</span>
+            <span class="stat-pill">⭐ ${totalStars}/30</span>
+            <span class="stat-pill">💰 ${save.coins}</span>
           </div>
         </header>
 
         <div class="map-scroll">
-          <button class="quick-play-card" id="btn-quick-play">
-            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <button class="quick-play-card quick-play-clean" id="btn-quick-play">
+            <div class="qp-top">
               <div class="quick-play-thumb">
                 <img src="${nextPlayable.dishImage}" alt="${nextPlayable.dishName}" class="dish-img-cover" />
               </div>
-              <div style="min-width:0;">
-                <div style="font-size:10.5px;font-weight:800;letter-spacing:0.8px;color:#ffe285;">${t('playQuickKicker')}</div>
-                <div style="font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                  ${t('levelPrefix')} ${nextPlayable.id}: ${nextPlayable.dishName}
-                </div>
-                <div style="font-size:11px;opacity:0.9;">${nextPlayable.region} · ${nextPlayable.ingredients.length} ${t('ingredientsUnit')}</div>
+              <div class="qp-info">
+                <div class="qp-title">${t('levelPrefix')} ${nextPlayable.id}: ${nextPlayable.dishName}</div>
+                <div class="qp-sub">${nextPlayable.region} · ${nextPlayable.ingredients.length} ${t('ingredientsUnit')}</div>
               </div>
             </div>
-            <span class="quick-play-cta">${t('playQuickCta')}</span>
+            <span class="qp-cta-full">▶ ${t('playNow')}</span>
           </button>
 
-          <button class="endless-strip-card ${endlessUnlocked ? '' : 'locked'}" id="btn-endless-top">
-            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-              <div style="font-size:26px;flex-shrink:0;">${endlessUnlocked ? bestRank.icon : '🔒'}</div>
-              <div style="min-width:0;text-align:left;">
-                <div style="font-size:13px;font-weight:800;color:var(--ink);">${t('endlessStripTitle')}</div>
-                <div style="font-size:11px;color:var(--ink-soft);">
-                  ${
-                    endlessUnlocked
-                      ? `${t('endlessBestPrefix')}: ${save.endlessBestScore} ${t('pointsUnit')} (${getRankTitle(bestRank)})`
-                      : t('endlessStripLocked')
-                  }
-                </div>
+          <div class="arcade-pair-grid">
+            <button class="arcade-tile arcade-tile-endless ${endlessUnlocked ? '' : 'locked'}" id="btn-endless-top">
+              <div class="arcade-tile-icon">${endlessUnlocked ? bestRank.icon : '🔒'}</div>
+              <div class="arcade-tile-text">
+                <div class="arcade-tile-title">${t('tileEndlessTitle')}</div>
+                <div class="arcade-tile-sub">${
+                  endlessUnlocked
+                    ? `${t('endlessBestPrefix')}: ${save.endlessBestScore}${t('ptsShort')}`
+                    : t('tileUnlockHint')
+                }</div>
               </div>
-            </div>
-            <span class="play-pill" style="margin-top:0;background:${endlessUnlocked ? '#c48418' : '#8a7a6a'};color:#fff;">
-              ${endlessUnlocked ? t('raceNow') : t('lockedLabel')}
-            </span>
-          </button>
+            </button>
 
-          <button class="daily-strip-card ${endlessUnlocked ? '' : 'locked'}" id="btn-daily-top">
-            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-              <div style="font-size:24px;flex-shrink:0;">${endlessUnlocked ? '📅' : '🔒'}</div>
-              <div style="min-width:0;text-align:left;">
-                <div style="font-size:12.5px;font-weight:800;color:#1e4d24;">${t('dailyStripTitle', { date: getUtcDateKey() })}</div>
-                <div style="font-size:11px;color:#395e3d;">
-                  ${
-                    endlessUnlocked
-                      ? t('dailyStripSub', { best: this.saveMgr.getDailyBest(getUtcDateKey()) })
-                      : t('endlessStripLocked')
-                  }
-                </div>
+            <button class="arcade-tile arcade-tile-daily ${endlessUnlocked ? '' : 'locked'}" id="btn-daily-top">
+              <div class="arcade-tile-icon">${endlessUnlocked ? '📅' : '🔒'}</div>
+              <div class="arcade-tile-text">
+                <div class="arcade-tile-title">${t('tileDailyTitle')}</div>
+                <div class="arcade-tile-sub">${
+                  endlessUnlocked
+                    ? t('tileTodayBest', { best: this.saveMgr.getDailyBest(getUtcDateKey()) })
+                    : t('tileUnlockHint')
+                }</div>
               </div>
-            </div>
-            <span class="play-pill" style="margin-top:0;background:${endlessUnlocked ? '#3f7a44' : '#8a7a6a'};color:#fff;">
-              ${endlessUnlocked ? t('playAction') : t('lockedLabel')}
-            </span>
-          </button>
+            </button>
+          </div>
 
           ${renderGroup('bac', t('act1Title'), t('act1Desc'))}
           ${renderGroup('trung', t('act2Title'), t('act2Desc'))}
@@ -1268,12 +1240,28 @@ export class AppUI {
                 ? `<span> · </span><a href="https://gaohop.com/" target="_blank" rel="noopener" class="footer-link">${t('studioMoreLink')}</a>`
                 : ''
             }
-            <span> · </span>
-            <button id="btn-feedback" class="footer-link">${t('feedbackBtn')}</button>
-            <span> · </span>
-            <button id="btn-reset-save" class="footer-link">${t('resetProgress')}</button>
           </footer>
         </div>
+
+        <nav class="bottom-dock" aria-label="Main navigation">
+          <button class="dock-item" id="btn-cookbook">
+            <span class="dock-icon">📖</span>
+            <span class="dock-label">${t('dockCookbook')}</span>
+          </button>
+          <button class="dock-item" id="btn-characters">
+            <span class="dock-icon">🎭</span>
+            <span class="dock-label">${t('dockHeroes')}</span>
+          </button>
+          <button class="dock-item" id="btn-quests">
+            <span class="dock-icon">📋</span>
+            <span class="dock-label">${t('dockQuests')}</span>
+            ${claimableQuests > 0 ? `<span class="badge-dot dock-badge">${claimableQuests}</span>` : ''}
+          </button>
+          <button class="dock-item" id="btn-leaderboard">
+            <span class="dock-icon">🏆</span>
+            <span class="dock-label">${t('dockRanks')}</span>
+          </button>
+        </nav>
       </div>
     `;
 
@@ -1319,27 +1307,11 @@ export class AppUI {
       this.renderLeaderboardModal('daily');
     });
 
-    this.root.querySelector('#btn-tutorial')?.addEventListener('click', () => {
-      this.soundMgr.playClick();
-      this.renderQuickTutorial(null);
-    });
-
     this.root.querySelector('#btn-lang-map')?.addEventListener('click', () => this.toggleLanguage());
 
-    this.root.querySelector('#btn-bgm')?.addEventListener('click', () => {
-      const next = !this.saveMgr.getData().bgmMuted;
-      this.saveMgr.setBgmMuted(next);
-      this.soundMgr.setBgmMuted(next);
+    this.root.querySelector('#btn-settings')?.addEventListener('click', () => {
       this.soundMgr.playClick();
-      this.renderWorldMap();
-    });
-
-    this.root.querySelector('#btn-mute')?.addEventListener('click', () => {
-      const next = !this.saveMgr.getData().muted;
-      this.saveMgr.setMuted(next);
-      this.soundMgr.setMuted(next);
-      if (!next) this.soundMgr.playClick();
-      this.renderWorldMap();
+      this.renderSettingsModal();
     });
 
     this.root.querySelector('#btn-test-mode')?.addEventListener('click', () => {
@@ -1388,15 +1360,101 @@ export class AppUI {
       this.soundMgr.playClick();
       this.launchEndless();
     });
+  }
 
-    this.root.querySelector('#btn-feedback')?.addEventListener('click', () => {
+  /** Clean Settings & Utilities modal keeping the World Map header uncluttered */
+  private renderSettingsModal(): void {
+    document.getElementById('settings-modal')?.remove();
+    const save = this.saveMgr.getData();
+    const langText = getLang() === 'vi' ? 'Tiếng Việt' : 'English';
+
+    const overlay = document.createElement('div');
+    overlay.className = 'screen-backdrop';
+    overlay.id = 'settings-modal';
+    overlay.style.zIndex = '52';
+
+    overlay.innerHTML = `
+      <div class="modal-card modal-card-sticky">
+        <div class="modal-scroll-body">
+          <h2 class="folk-title" style="font-size:20px;text-align:center;margin-bottom:12px;">${t('settingsTitle')}</h2>
+          <div class="settings-list">
+            <button class="settings-row" id="set-bgm">
+              <span>${t('settingsMusic')}</span>
+              <span class="settings-pill ${save.bgmMuted ? 'is-off' : 'is-on'}">${save.bgmMuted ? t('statusOff') : t('statusOn')}</span>
+            </button>
+            <button class="settings-row" id="set-sfx">
+              <span>${t('settingsSfx')}</span>
+              <span class="settings-pill ${save.muted ? 'is-off' : 'is-on'}">${save.muted ? t('statusOff') : t('statusOn')}</span>
+            </button>
+            <button class="settings-row" id="set-lang">
+              <span>${t('settingsLang')}</span>
+              <span class="settings-pill is-on">${langText} ⇄</span>
+            </button>
+            <button class="settings-row" id="set-guide">
+              <span>${t('guideBtn')}</span>
+              <span style="color:var(--ink-soft);font-weight:700;">→</span>
+            </button>
+            <button class="settings-row" id="set-feedback">
+              <span>${t('feedbackBtn')}</span>
+              <span style="color:var(--ink-soft);font-weight:700;">→</span>
+            </button>
+            <button class="settings-row settings-row-danger" id="set-reset">
+              <span>⚠️ ${t('resetProgress')}</span>
+              <span style="font-weight:700;">→</span>
+            </button>
+          </div>
+        </div>
+        <div class="modal-sticky-footer">
+          <button class="btn btn-primary" id="set-close" style="width:100%;">${t('closeBtn')}</button>
+        </div>
+      </div>
+    `;
+
+    this.root.appendChild(overlay);
+
+    overlay.querySelector('#set-bgm')?.addEventListener('click', () => {
+      const next = !this.saveMgr.getData().bgmMuted;
+      this.saveMgr.setBgmMuted(next);
+      this.soundMgr.setBgmMuted(next);
       this.soundMgr.playClick();
+      this.renderSettingsModal();
+    });
+
+    overlay.querySelector('#set-sfx')?.addEventListener('click', () => {
+      const next = !this.saveMgr.getData().muted;
+      this.saveMgr.setMuted(next);
+      this.soundMgr.setMuted(next);
+      if (!next) this.soundMgr.playClick();
+      this.renderSettingsModal();
+    });
+
+    overlay.querySelector('#set-lang')?.addEventListener('click', () => {
+      overlay.remove();
+      this.toggleLanguage();
+      this.renderSettingsModal();
+    });
+
+    overlay.querySelector('#set-guide')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      overlay.remove();
+      this.renderQuickTutorial(null);
+    });
+
+    overlay.querySelector('#set-feedback')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      overlay.remove();
       this.openFeedbackModal();
     });
 
-    this.root.querySelector('#btn-reset-save')?.addEventListener('click', () => {
+    overlay.querySelector('#set-reset')?.addEventListener('click', () => {
       this.soundMgr.playClick();
+      overlay.remove();
       this.openResetConfirmModal();
+    });
+
+    overlay.querySelector('#set-close')?.addEventListener('click', () => {
+      this.soundMgr.playClick();
+      overlay.remove();
     });
   }
 

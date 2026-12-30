@@ -229,7 +229,21 @@ const DICT = {
     hudDailyTitle: '📅 Thử Thách Ngày · Tầng {tier}',
     canvasDailyTitle: '📅 THỬ THÁCH NGÀY ({date})!',
     canvasDailySub: 'Đường bay chung giống hệt nhau cho mọi người chơi hôm nay — chạm để đua Top!',
-    studioMoreLink: '🌾 GaoHop Studio'
+    studioMoreLink: '🌾 GaoHop Studio',
+    dockCookbook: 'Sổ Bếp',
+    dockHeroes: 'Nhân vật',
+    dockQuests: 'Nhiệm vụ',
+    dockRanks: 'Xếp hạng',
+    tileEndlessTitle: 'Bếp Vô Tận',
+    tileDailyTitle: 'Thử Thách',
+    tileUnlockHint: 'Qua Màn 1',
+    tileTodayBest: 'Hôm nay: {best}đ',
+    settingsTitle: '⚙️ Cài Đặt & Tiện Ích',
+    settingsMusic: '🎵 Nhạc nền',
+    settingsSfx: '🔊 Hiệu ứng âm thanh',
+    settingsLang: '🌐 Ngôn ngữ',
+    statusOn: 'Bật',
+    statusOff: 'Tắt'
   },
   en: {
     gameTitle: 'Flavors of Vietnam',
@@ -449,7 +463,21 @@ const DICT = {
     hudDailyTitle: '📅 Daily Run · Tier {tier}',
     canvasDailyTitle: '📅 DAILY KITCHEN RUN ({date})!',
     canvasDailySub: 'Everyone worldwide flies this exact same course today — tap to compete!',
-    studioMoreLink: '🌾 GaoHop Studio'
+    studioMoreLink: '🌾 GaoHop Studio',
+    dockCookbook: 'Cookbook',
+    dockHeroes: 'Heroes',
+    dockQuests: 'Quests',
+    dockRanks: 'Ranks',
+    tileEndlessTitle: 'Endless',
+    tileDailyTitle: 'Daily Run',
+    tileUnlockHint: 'Clear Stage 1',
+    tileTodayBest: 'Today: {best} pts',
+    settingsTitle: '⚙️ Settings & Help',
+    settingsMusic: '🎵 Background Music',
+    settingsSfx: '🔊 Sound Effects',
+    settingsLang: '🌐 Language',
+    statusOn: 'On',
+    statusOff: 'Off'
   }
 } as const;
 
