@@ -1,90 +1,112 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Privacy Policy — GaoHop Studio</title>
     <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
     <link
-      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&family=Playfair+Display:wght@700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <style>
-      body {
-        margin: 0;
-        font-family: 'Be Vietnam Pro', system-ui, sans-serif;
-        background: #241610;
-        color: #2b1e16;
-        padding: 24px 16px 48px;
-      }
-      main {
-        max-width: 780px;
-        margin: 0 auto;
-        background: #f8f0dc;
-        border: 2px solid #d4a64a;
-        border-radius: 20px;
-        padding: 28px;
-        line-height: 1.65;
-      }
-      h1, h2 { font-family: 'Playfair Display', Georgia, serif; color: #9e231b; }
-      h1 { margin-top: 0; }
-      a { color: #9e231b; font-weight: 700; }
-      .meta { font-size: 13px; color: #5c4637; margin-bottom: 18px; }
-      hr { border: none; border-top: 1px dashed #c99438; margin: 22px 0; }
-    </style>
+    <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <main>
-      <p><a href="./">← Back to GaoHop Studio</a></p>
-      <h1>Privacy Policy</h1>
-      <div class="meta">Effective Date: December 30, 2026 · Operator: GaoHop Studio (gaohop.com)</div>
+    <main class="doc-page">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+        <a href="./" data-i18n="back">← Back to GaoHop Studio</a>
+        <button class="lang-btn" id="lang-toggle">🌐 EN ⇄ VI</button>
+      </div>
 
-      <p>
-        GaoHop Studio respects your privacy. Our web games — including <strong>Flavors of Vietnam</strong> — are
-        designed to be played instantly without creating an account or providing personal information.
+      <h1 data-i18n="title">Privacy Policy</h1>
+      <p style="font-size:13px;color:var(--ink-soft);" data-i18n="meta">
+        Effective Date: December 30, 2026 · Operator: GaoHop Studio (gaohop.com)
       </p>
 
-      <h2>1. Data Stored Locally on Your Device</h2>
-      <p>
-        Your game progress (unlocked dishes, stars, folk heroes, Kitchen Coins, daily quests, language preference, and
-        audio settings) is stored locally in your browser via <code>localStorage</code>. You may erase it at any time
-        using the in-game <strong>Reset Progress</strong> button or by clearing your browser site data.
-      </p>
+      <p data-i18n-html="intro"></p>
 
-      <h2>2. Optional Anonymous Leaderboard Scores</h2>
-      <p>
-        If you choose to submit a score to our Daily or All-Time Endless Leaderboard, we store only your chosen display
-        nickname (up to 24 characters), your score, combo count, selected character icon, and submission date. Please
-        do not enter your real name, email address, or phone number as a leaderboard nickname.
-      </p>
+      <h2 data-i18n="h1"></h2>
+      <p data-i18n-html="p1"></p>
 
-      <h2>3. Privacy-First Analytics &amp; Third-Party Game Portals</h2>
-      <p>
-        On <code>gaohop.com</code> and subdomains, we may use privacy-friendly, cookie-less web analytics (such as
-        Cloudflare Web Analytics) solely to understand aggregate traffic and improve gameplay performance. When you
-        play our games hosted on third-party game portals (such as itch.io, CrazyGames, or Poki), those platforms may
-        provide their own advertising or analytics services governed by their respective privacy policies.
-      </p>
+      <h2 data-i18n="h2"></h2>
+      <p data-i18n-html="p2"></p>
 
-      <h2>4. Children’s Privacy</h2>
-      <p>
-        Our games are family-friendly and do not knowingly collect personally identifiable information from children
-        under 13.
-      </p>
+      <h2 data-i18n="h3"></h2>
+      <p data-i18n-html="p3"></p>
 
-      <h2>5. Contact Us</h2>
-      <p>
-        If you have questions or would like a leaderboard nickname removed, contact us anytime at
-        <a href="mailto:hello@gaohop.com">hello@gaohop.com</a>.
-      </p>
+      <h2 data-i18n="h4"></h2>
+      <p data-i18n="p4"></p>
 
-      <hr />
-      <h2>Tóm tắt tiếng Việt</h2>
-      <p>
-        <strong>GaoHop Studio</strong> không yêu cầu đăng nhập và không thu thập thông tin cá nhân nhạy cảm. Tiến trình
-        chơi được lưu cục bộ ngay trên trình duyệt của bạn. Nếu bạn chọn gửi điểm lên Bảng Xếp Hạng, hệ thống chỉ lưu
-        biệt danh bạn tự nhập và điểm số. Mọi thắc mắc xin liên hệ <a href="mailto:hello@gaohop.com">hello@gaohop.com</a>.
-      </p>
+      <h2 data-i18n="h5"></h2>
+      <p data-i18n-html="p5"></p>
     </main>
+
+    <script>
+      const LANG_KEY = 'gaohop_hub_lang';
+      const COPY = {
+        en: {
+          pageTitle: 'Privacy Policy — GaoHop Studio',
+          back: '← Back to GaoHop Studio',
+          title: 'Privacy Policy',
+          meta: 'Effective Date: December 30, 2026 · Operator: GaoHop Studio (gaohop.com)',
+          intro:
+            'GaoHop Studio respects your privacy. Our web games — including <strong>Flavors of Vietnam</strong> — are designed to be played instantly without creating an account or providing personal information.',
+          h1: '1. Data Stored Locally on Your Device',
+          p1: 'Your game progress (unlocked dishes, stars, folk heroes, Kitchen Coins, daily quests, language preference, and audio settings) is stored locally in your browser via <code>localStorage</code>. You may erase it at any time using the in-game <strong>Reset Progress</strong> button or by clearing your browser site data.',
+          h2: '2. Optional Anonymous Leaderboard Scores',
+          p2: 'If you choose to submit a score to our Daily or All-Time Endless Leaderboard, we store only your chosen display nickname (up to 24 characters), your score, combo count, selected character icon, and submission date. Please do not enter your real name, email address, or phone number as a leaderboard nickname.',
+          h3: '3. Privacy-First Analytics & Third-Party Game Portals',
+          p3: 'On <code>gaohop.com</code> and subdomains, we may use privacy-friendly, cookie-less web analytics (such as Cloudflare Web Analytics) solely to understand aggregate traffic and improve gameplay performance. When you play our games hosted on third-party game portals (such as itch.io, CrazyGames, or Poki), those platforms may provide their own advertising or analytics services governed by their respective privacy policies.',
+          h4: '4. Children’s Privacy',
+          p4: 'Our games are family-friendly and do not knowingly collect personally identifiable information from children under 13.',
+          h5: '5. Contact Us',
+          p5: 'If you have questions or would like a leaderboard nickname removed, contact us anytime at <a href="mailto:contact@gaohop.com">contact@gaohop.com</a>.'
+        },
+        vi: {
+          pageTitle: 'Chính Sách Bảo Mật — GaoHop Studio',
+          back: '← Quay lại GaoHop Studio',
+          title: 'Chính Sách Bảo Mật',
+          meta: 'Ngày hiệu lực: 30/12/2026 · Đơn vị vận hành: GaoHop Studio (gaohop.com)',
+          intro:
+            'GaoHop Studio tôn trọng quyền riêng tư của bạn. Các trò chơi web của chúng tôi — bao gồm <strong>Hành Trình Vị Việt (Flavors of Vietnam)</strong> — được thiết kế để chơi ngay lập tức mà không cần tạo tài khoản hay cung cấp thông tin cá nhân.',
+          h1: '1. Dữ liệu lưu cục bộ trên thiết bị của bạn',
+          p1: 'Tiến trình chơi (các món ăn đã mở, số sao, nhân vật dân gian, Xu Bếp, nhiệm vụ ngày, ngôn ngữ và cài đặt âm thanh) được lưu trực tiếp trên trình duyệt của bạn qua <code>localStorage</code>. Bạn có thể xóa bất cứ lúc nào bằng nút <strong>Đặt lại tiến trình</strong> trong game hoặc xóa dữ liệu trình duyệt.',
+          h2: '2. Điểm số Bảng Xếp Hạng ẩn danh (tùy chọn)',
+          p2: 'Nếu bạn chủ động gửi điểm lên Bảng Xếp Hạng Ngày hoặc Toàn Thời Gian, hệ thống chỉ lưu biệt danh bạn tự chọn (tối đa 24 ký tự), điểm số, chuỗi Combo, biểu tượng nhân vật và ngày gửi. Vui lòng không nhập tên thật, email hoặc số điện thoại làm biệt danh.',
+          h3: '3. Thống kê không Cookie & Cổng game bên thứ ba',
+          p3: 'Trên <code>gaohop.com</code> và các tên miền phụ, chúng tôi có thể dùng công cụ thống kê không sử dụng cookie (như Cloudflare Web Analytics) để nắm lưu lượng tổng quan và tối ưu trải nghiệm. Khi bạn chơi game trên các cổng phân phối bên thứ ba (như itch.io, CrazyGames, Poki), nền tảng đó áp dụng chính sách bảo mật và quảng cáo riêng của họ.',
+          h4: '4. Quyền riêng tư trẻ em',
+          p4: 'Trò chơi phù hợp với mọi lứa tuổi và không chủ đích thu thập thông tin định danh cá nhân từ trẻ em dưới 13 tuổi.',
+          h5: '5. Liên hệ',
+          p5: 'Nếu bạn có thắc mắc hoặc muốn yêu cầu xóa một biệt danh trên bảng xếp hạng, hãy gửi email về <a href="mailto:contact@gaohop.com">contact@gaohop.com</a>.'
+        }
+      };
+
+      let lang = 'vi';
+      try {
+        const s = localStorage.getItem(LANG_KEY);
+        lang = s === 'en' || s === 'vi' ? s : (navigator.language || 'vi').toLowerCase().startsWith('vi') ? 'vi' : 'en';
+      } catch {}
+
+      function applyLang() {
+        document.documentElement.lang = lang;
+        document.title = COPY[lang].pageTitle;
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const k = el.getAttribute('data-i18n');
+          if (k && COPY[lang][k]) el.textContent = COPY[lang][k];
+        });
+        document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+          const k = el.getAttribute('data-i18n-html');
+          if (k && COPY[lang][k]) el.innerHTML = COPY[lang][k];
+        });
+        document.getElementById('lang-toggle').textContent = lang === 'vi' ? '🌐 VI ⇄ EN' : '🌐 EN ⇄ VI';
+      }
+      document.getElementById('lang-toggle').addEventListener('click', () => {
+        lang = lang === 'en' ? 'vi' : 'en';
+        try { localStorage.setItem(LANG_KEY, lang); } catch {}
+        applyLang();
+      });
+      applyLang();
+    </script>
   </body>
 </html>

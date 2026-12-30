@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,7 +7,7 @@
     <meta name="author" content="GaoHop Studio" />
     <meta
       name="description"
-      content="GaoHop Studio crafts cozy one-tap folk games celebrating Vietnamese cuisine, cultural heritage, travel, and bite-sized learning."
+      content="GaoHop Studio crafts cozy one-tap folk games celebrating Vietnamese cuisine and culture. Play Flavors of Vietnam free in your browser."
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="GaoHop Studio" />
@@ -15,7 +15,7 @@
     <meta property="og:title" content="GaoHop Studio — Cozy Cultural One-Tap Games" />
     <meta
       property="og:description"
-      content="Play Flavors of Vietnam free in your browser — and discover upcoming Travel & Education adventures from GaoHop Studio."
+      content="Play Flavors of Vietnam free in your browser — by GaoHop Studio."
     />
     <meta property="og:image" content="https://gaohop.com/assets/flavors-cover.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -28,257 +28,11 @@
       href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <style>
-      :root {
-        --bg: #241610;
-        --paper: #f8f0dc;
-        --paper-soft: #fffbf0;
-        --ink: #2b1e16;
-        --ink-soft: #5c4637;
-        --lacquer: #b5332a;
-        --lacquer-dark: #8c2119;
-        --gold: #d99b26;
-        --bamboo: #3f6e45;
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        font-family: 'Nunito', system-ui, sans-serif;
-        color: var(--ink);
-        background: radial-gradient(circle at 50% 0%, #4d3225 0%, var(--bg) 75%);
-        min-height: 100vh;
-      }
-      a { color: inherit; }
-      .wrap {
-        max-width: 980px;
-        margin: 0 auto;
-        padding: 20px 18px 48px;
-      }
-      header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 12px 18px;
-        background: rgba(248, 240, 220, 0.96);
-        border: 2px solid #d4a64a;
-        border-radius: 18px;
-        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
-      }
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        text-decoration: none;
-      }
-      .brand img {
-        width: 38px;
-        height: 38px;
-        border-radius: 10px;
-      }
-      .brand-name {
-        font-family: 'Baloo 2', system-ui, sans-serif;
-        font-size: 22px;
-        font-weight: 800;
-        color: var(--lacquer);
-        line-height: 1;
-      }
-      .brand-tag {
-        font-size: 11px;
-        color: var(--ink-soft);
-        font-weight: 600;
-      }
-      .nav-right {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-      .lang-btn {
-        border: 1.5px solid #c99438;
-        background: #fff8e6;
-        color: var(--lacquer-dark);
-        border-radius: 999px;
-        padding: 6px 12px;
-        font-family: inherit;
-        font-size: 12px;
-        font-weight: 800;
-        cursor: pointer;
-      }
-      .hero {
-        margin-top: 22px;
-        background: linear-gradient(180deg, var(--paper) 0%, #efe0be 100%);
-        border: 2.5px solid #d4a64a;
-        border-radius: 24px;
-        padding: 26px;
-        display: grid;
-        grid-template-columns: 1.05fr 1fr;
-        gap: 24px;
-        align-items: center;
-        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
-      }
-      @media (max-width: 780px) {
-        .hero { grid-template-columns: 1fr; padding: 18px; }
-      }
-      .kicker {
-        display: inline-block;
-        font-size: 11px;
-        font-weight: 800;
-        letter-spacing: 1.2px;
-        color: var(--lacquer);
-        background: rgba(181, 51, 42, 0.1);
-        border: 1px solid rgba(181, 51, 42, 0.25);
-        padding: 4px 10px;
-        border-radius: 999px;
-        margin-bottom: 10px;
-      }
-      h1 {
-        margin: 0 0 10px;
-        font-family: 'Baloo 2', system-ui, sans-serif;
-        font-size: clamp(28px, 4vw, 38px);
-        line-height: 1.12;
-        color: var(--ink);
-      }
-      h1 span { color: var(--lacquer); }
-      .lead {
-        margin: 0 0 18px;
-        font-size: 14.5px;
-        line-height: 1.6;
-        color: var(--ink-soft);
-      }
-      .cta-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-      }
-      .btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 7px;
-        padding: 12px 18px;
-        border-radius: 13px;
-        text-decoration: none;
-        font-weight: 800;
-        font-size: 14px;
-        transition: transform 0.12s ease;
-      }
-      .btn:hover { transform: translateY(-1px); }
-      .btn-primary {
-        background: linear-gradient(180deg, #d84336 0%, #9e231b 100%);
-        color: #fffaf0;
-        border: 2px solid #ffe07d;
-        box-shadow: 0 8px 20px rgba(158, 35, 27, 0.36);
-      }
-      .btn-secondary {
-        background: #fff9eb;
-        color: var(--ink);
-        border: 1.5px solid #c99438;
-      }
-      .cover-frame {
-        border-radius: 18px;
-        overflow: hidden;
-        border: 3px solid #d49b26;
-        box-shadow: 0 12px 28px rgba(43, 30, 22, 0.3);
-        background: #8f2019;
-      }
-      .cover-frame img {
-        width: 100%;
-        display: block;
-      }
-      .section-title {
-        margin: 34px 0 14px;
-        font-family: 'Baloo 2', system-ui, sans-serif;
-        font-size: 24px;
-        color: #ffe394;
-        text-align: center;
-      }
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 16px;
-      }
-      @media (max-width: 780px) {
-        .grid { grid-template-columns: 1fr; }
-      }
-      .card {
-        background: linear-gradient(180deg, var(--paper-soft) 0%, #f1e3c3 100%);
-        border: 2px solid #c99438;
-        border-radius: 18px;
-        padding: 18px;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
-      .badge {
-        align-self: flex-start;
-        font-size: 10.5px;
-        font-weight: 800;
-        padding: 3px 9px;
-        border-radius: 999px;
-        letter-spacing: 0.5px;
-      }
-      .badge-live { background: #dff2df; color: #225c28; border: 1px solid #6ab570; }
-      .badge-soon { background: #fff0c7; color: #7a4c09; border: 1px solid #d99b26; }
-      .card h3 {
-        margin: 2px 0 0;
-        font-family: 'Baloo 2', system-ui, sans-serif;
-        font-size: 19px;
-        color: var(--lacquer);
-      }
-      .card p {
-        margin: 0;
-        font-size: 13px;
-        line-height: 1.55;
-        color: var(--ink-soft);
-        flex: 1;
-      }
-      .card-link {
-        margin-top: 6px;
-        font-size: 13px;
-        font-weight: 800;
-        color: var(--lacquer);
-        text-decoration: none;
-      }
-      .pillars {
-        margin-top: 24px;
-        background: rgba(248, 240, 220, 0.94);
-        border: 2px solid #c99438;
-        border-radius: 18px;
-        padding: 20px 22px;
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: center;
-        gap: 14px;
-      }
-      .pillars h2 {
-        margin: 0 0 4px;
-        font-family: 'Baloo 2', system-ui, sans-serif;
-        font-size: 20px;
-        color: var(--lacquer);
-      }
-      .pillars p {
-        margin: 0;
-        font-size: 13px;
-        color: var(--ink-soft);
-      }
-      footer {
-        margin-top: 28px;
-        text-align: center;
-        color: #dfd0b5;
-        font-size: 12.5px;
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 12px;
-      }
-      footer a { color: #ffe394; text-decoration: none; }
-      footer a:hover { text-decoration: underline; }
-    </style>
+    <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <div class="wrap">
-      <header>
+      <header class="topbar">
         <a class="brand" href="./">
           <img src="./assets/icon.svg" alt="GaoHop Studio" />
           <div>
@@ -286,12 +40,14 @@
             <div class="brand-tag" data-i18n="brandTag">Cozy Cultural One-Tap Games</div>
           </div>
         </a>
-        <div class="nav-right">
+        <nav class="nav-links">
+          <a href="#featured" data-i18n="navFeatured">Featured Game</a>
+          <a href="#contact" data-i18n="navContact">Contact</a>
           <button class="lang-btn" id="lang-toggle">🌐 EN ⇄ VI</button>
-        </div>
+        </nav>
       </header>
 
-      <section class="hero">
+      <section class="hero" id="featured">
         <div>
           <span class="kicker" data-i18n="heroKicker">PLAY FREE IN BROWSER · v1.2</span>
           <h1 data-i18n-html="heroTitle">Flavors of <span>Vietnam</span></h1>
@@ -301,7 +57,13 @@
           </p>
           <div class="cta-row">
             <a class="btn btn-primary" href="https://flavors.gaohop.com/" data-i18n="ctaPlay">▶ Play Now (Free)</a>
-            <a class="btn btn-secondary" href="https://gaohop.itch.io/flavors-of-vietnam" target="_blank" rel="noopener" data-i18n="ctaItch">
+            <a
+              class="btn btn-secondary"
+              href="https://gaohop.itch.io/flavors-of-vietnam"
+              target="_blank"
+              rel="noopener"
+              data-i18n="ctaItch"
+            >
               🎮 Play on itch.io
             </a>
           </div>
@@ -311,46 +73,29 @@
         </div>
       </section>
 
-      <h2 class="section-title" data-i18n="roadmapTitle">The GaoHop Universe</h2>
-
-      <section class="grid">
-        <article class="card">
-          <span class="badge badge-live" data-i18n="badgeLive">PLAYABLE NOW</span>
-          <h3>🍜 Flavors of Vietnam</h3>
-          <p data-i18n="card1Desc">
-            10 iconic regional dishes, 5 unlockable Vietnamese folk heroes, Daily Seeded Challenge, Global Chef
-            Leaderboard, and shareable 1080×1080 Recipe Postcards.
-          </p>
-          <a class="card-link" href="https://flavors.gaohop.com/" data-i18n="card1Link">Launch flavors.gaohop.com →</a>
-        </article>
-
-        <article class="card">
-          <span class="badge badge-soon" data-i18n="badgeSoon">IN CONCEPT · TRAVEL</span>
-          <h3>🏯 Wonders of Vietnam</h3>
-          <p data-i18n="card2Desc">
-            Soar over Hạ Long Bay, Tràng An, Hội An, and Phú Quốc! Collect heritage stamps, dodge wrong-region icons,
-            and fill your illustrated Travel Passport.
-          </p>
-        </article>
-
-        <article class="card">
-          <span class="badge badge-soon" data-i18n="badgeEdu">IN CONCEPT · EDUCATION</span>
-          <h3>📚 QuizHop &amp; WordHop</h3>
-          <p data-i18n="card3Desc">
-            Bite-sized one-tap learning adventures: catch letters, planets, and history milestones in exact order while
-            dodging distractors to unlock study flashcards.
-          </p>
-        </article>
+      <section class="pillars-strip">
+        <div class="pillar-box">
+          <strong data-i18n="p1Title">👆 Instant One-Tap Play</strong>
+          <span data-i18n="p1Desc">Zero downloads, no login — play smoothly with one hand on mobile or desktop.</span>
+        </div>
+        <div class="pillar-box">
+          <strong data-i18n="p2Title">🎨 Hand-Painted Folk Art</strong>
+          <span data-i18n="p2Desc">Warm watercolor aesthetics inspired by traditional Vietnamese culture &amp; craft.</span>
+        </div>
+        <div class="pillar-box">
+          <strong data-i18n="p3Title">📖 Play &amp; Discover</strong>
+          <span data-i18n="p3Desc">Every stage unlocks real recipes, cultural history, and charming folk heroes.</span>
+        </div>
       </section>
 
-      <section class="pillars">
+      <section class="contact-box" id="contact">
         <div>
-          <h2 data-i18n="contactTitle">Collaborate, Publish or Suggest a Dish</h2>
+          <h2 data-i18n="contactTitle">Collaborate, Publish or Share Feedback</h2>
           <p data-i18n="contactDesc">
             Independent web-first game studio focused on warm art, respectful culture, and instant one-hand play.
           </p>
         </div>
-        <a class="btn btn-secondary" href="mailto:hello@gaohop.com">✉️ hello@gaohop.com</a>
+        <a class="btn btn-secondary" href="mailto:contact@gaohop.com">✉️ contact@gaohop.com</a>
       </section>
 
       <footer>
@@ -360,57 +105,54 @@
         <span>·</span>
         <a href="./terms.html" data-i18n="termsLink">Terms of Use</a>
         <span>·</span>
-        <a href="mailto:hello@gaohop.com">hello@gaohop.com</a>
+        <a href="mailto:contact@gaohop.com">contact@gaohop.com</a>
       </footer>
     </div>
 
     <script>
+      const LANG_KEY = 'gaohop_hub_lang';
       const COPY = {
         en: {
+          pageTitle: 'GaoHop Studio — Cozy Cultural One-Tap Games',
           brandTag: 'Cozy Cultural One-Tap Games',
+          navFeatured: 'Featured Game',
+          navContact: 'Contact',
           heroKicker: 'PLAY FREE IN BROWSER · v1.2',
           heroTitle: 'Flavors of <span>Vietnam</span>',
           heroDesc:
             'Glide across North, Central & South Vietnam with charming folk heroes to gather ingredients, cook 10 hand-painted watercolor dishes, unlock real home recipes, and compete in Daily & Endless Kitchen!',
           ctaPlay: '▶ Play Now (Free)',
           ctaItch: '🎮 Play on itch.io',
-          roadmapTitle: 'The GaoHop Universe',
-          badgeLive: 'PLAYABLE NOW',
-          badgeSoon: 'IN CONCEPT · TRAVEL',
-          badgeEdu: 'IN CONCEPT · EDUCATION',
-          card1Desc:
-            '10 iconic regional dishes, 5 unlockable Vietnamese folk heroes, Daily Seeded Challenge, Global Chef Leaderboard, and shareable 1080×1080 Recipe Postcards.',
-          card1Link: 'Launch flavors.gaohop.com →',
-          card2Desc:
-            'Soar over Hạ Long Bay, Tràng An, Hội An, and Phú Quốc! Collect heritage stamps, dodge wrong-region icons, and fill your illustrated Travel Passport.',
-          card3Desc:
-            'Bite-sized one-tap learning adventures: catch letters, planets, and history milestones in exact order while dodging distractors to unlock study flashcards.',
-          contactTitle: 'Collaborate, Publish or Suggest a Dish',
+          p1Title: '👆 Instant One-Tap Play',
+          p1Desc: 'Zero downloads, no login — play smoothly with one hand on mobile or desktop.',
+          p2Title: '🎨 Hand-Painted Folk Art',
+          p2Desc: 'Warm watercolor aesthetics inspired by traditional Vietnamese culture & craft.',
+          p3Title: '📖 Play & Discover',
+          p3Desc: 'Every stage unlocks real recipes, cultural history, and charming folk heroes.',
+          contactTitle: 'Collaborate, Publish or Share Feedback',
           contactDesc:
             'Independent web-first game studio focused on warm art, respectful culture, and instant one-hand play.',
           privacyLink: 'Privacy Policy',
           termsLink: 'Terms of Use'
         },
         vi: {
+          pageTitle: 'GaoHop Studio — Game Một Chạm Văn Hóa & Khám Phá',
           brandTag: 'Game Một Chạm Văn Hóa & Khám Phá',
+          navFeatured: 'Game Nổi Bật',
+          navContact: 'Liên Hệ',
           heroKicker: 'CHƠI MIỄN PHÍ TRÊN TRÌNH DUYỆT · v1.2',
           heroTitle: 'Hành Trình <span>Vị Việt</span>',
           heroDesc:
             'Bay dọc ba miền Bắc – Trung – Nam cùng 5 linh vật dân gian thu nhặt nguyên liệu, nấu 10 món ăn đặc sản màu nước, mở Sổ Bếp công thức và đua Top Thử Thách Ngày!',
           ctaPlay: '▶ Chơi Ngay (Miễn Phí)',
           ctaItch: '🎮 Chơi trên itch.io',
-          roadmapTitle: 'Hệ Sinh Thái GaoHop Studio',
-          badgeLive: 'ĐANG PHÁT HÀNH',
-          badgeSoon: 'SẮP RA MẮT · DU LỊCH',
-          badgeEdu: 'SẮP RA MẮT · GIÁO DỤC',
-          card1Desc:
-            '10 món ăn đặc sản 3 miền, 5 nhân vật dân gian mở khóa, Thử Thách Ngày cùng bảng xếp hạng toàn cầu và Bưu Thiếp công thức 1080×1080.',
-          card1Link: 'Mở flavors.gaohop.com →',
-          card2Desc:
-            'Hành Trình Di Sản: Bay qua Vịnh Hạ Long, Tràng An, Hội An, Phú Quốc để sưu tầm tem Hộ Chiếu Du Lịch và cẩm nang di sản văn hóa.',
-          card3Desc:
-            'QuizHop & WordHop: Game bay nhảy giáo dục ngắn gọn — nhặt từ vựng, hành tinh, mốc lịch sử đúng thứ tự và né đáp án nhiễu để mở Thẻ Ghi Nhớ.',
-          contactTitle: 'Hợp Tác Phát Hành & Đề Xuất Chủ Đề Mới',
+          p1Title: '👆 Một Chạm Vào Bay Ngay',
+          p1Desc: 'Không cần tải ứng dụng hay đăng nhập — chơi mượt 1 tay trên cả điện thoại và máy tính.',
+          p2Title: '🎨 Mỹ Thuật Dân Gian Màu Nước',
+          p2Desc: 'Phong cách ấm áp, gần gũi lấy cảm hứng từ ẩm thực, di sản và văn hóa truyền thống Việt.',
+          p3Title: '📖 Vừa Chơi Vừa Khám Phá',
+          p3Desc: 'Mỗi màn chơi mở khóa công thức thật, câu chuyện văn hóa và bộ sưu tập nhân vật dân gian.',
+          contactTitle: 'Hợp Tác Phát Hành & Góp Ý Sản Phẩm',
           contactDesc:
             'Studio game độc lập theo đuổi phong cách nghệ thuật ấm áp, tôn vinh văn hóa và trải nghiệm chơi mượt 1 tay trên mọi thiết bị.',
           privacyLink: 'Chính Sách Bảo Mật',
@@ -418,9 +160,18 @@
         }
       };
 
-      let lang = (navigator.language || 'en').toLowerCase().startsWith('vi') ? 'vi' : 'en';
+      function getInitialLang() {
+        try {
+          const saved = localStorage.getItem(LANG_KEY);
+          if (saved === 'vi' || saved === 'en') return saved;
+        } catch {}
+        return (navigator.language || 'vi').toLowerCase().startsWith('vi') ? 'vi' : 'en';
+      }
+
+      let lang = getInitialLang();
       function applyLang() {
         document.documentElement.lang = lang;
+        document.title = COPY[lang].pageTitle;
         document.querySelectorAll('[data-i18n]').forEach((el) => {
           const k = el.getAttribute('data-i18n');
           if (k && COPY[lang][k]) el.textContent = COPY[lang][k];
@@ -433,6 +184,7 @@
       }
       document.getElementById('lang-toggle').addEventListener('click', () => {
         lang = lang === 'en' ? 'vi' : 'en';
+        try { localStorage.setItem(LANG_KEY, lang); } catch {}
         applyLang();
       });
       applyLang();

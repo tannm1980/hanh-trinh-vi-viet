@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>404 — GaoHop Studio</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="doc-page" style="text-align:center;">
+      <div style="font-size:48px;">🌾</div>
+      <h1 data-i18n="title">404 — Page Not Found</h1>
+      <p data-i18n="desc">Oops! This page flew away. Head back to GaoHop Studio or jump straight into the game!</p>
+      <div class="cta-row" style="justify-content:center;margin-top:16px;">
+        <a class="btn btn-primary" href="https://flavors.gaohop.com/" data-i18n="play">▶ Play Flavors of Vietnam</a>
+        <a class="btn btn-secondary" href="./" data-i18n="home">← GaoHop Studio</a>
+      </div>
+    </main>
+    <script>
+      const COPY = {
+        en: {
+          title: '404 — Page Not Found',
+          desc: 'Oops! This page flew away. Head back to GaoHop Studio or jump straight into the game!',
+          play: '▶ Play Flavors of Vietnam',
+          home: '← GaoHop Studio Home'
+        },
+        vi: {
+          title: '404 — Không Tìm Thấy Trang',
+          desc: 'Ôi! Trang này bay mất rồi. Quay lại GaoHop Studio hoặc vào chơi ngay Hành Trình Vị Việt nhé!',
+          play: '▶ Chơi Hành Trình Vị Việt',
+          home: '← Trang Chủ GaoHop Studio'
+        }
+      };
+      let lang = 'vi';
+      try {
+        const s = localStorage.getItem('gaohop_hub_lang');
+        lang = s === 'en' || s === 'vi' ? s : (navigator.language || 'vi').toLowerCase().startsWith('vi') ? 'vi' : 'en';
+      } catch {}
+      document.documentElement.lang = lang;
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const k = el.getAttribute('data-i18n');
+        if (k && COPY[lang][k]) el.textContent = COPY[lang][k];
+      });
+    </script>
+  </body>
+</html>
