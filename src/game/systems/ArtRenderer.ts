@@ -262,7 +262,7 @@ export function createCollectibleToken(
         color: isShield ? '#ffe875' : '#90f1ef',
         stroke: '#24140a',
         strokeThickness: 3,
-        fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+        fontFamily: 'Nunito, Segoe UI, sans-serif'
       })
       .setOrigin(0.5);
     container.add([icon, caption]);
@@ -292,7 +292,7 @@ export function createCollectibleToken(
         color: '#fff6d1',
         stroke: '#5e2314',
         strokeThickness: 3,
-        fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+        fontFamily: 'Nunito, Segoe UI, sans-serif'
       })
       .setOrigin(0.5);
     container.add([icon, caption]);
@@ -328,7 +328,7 @@ export function createCollectibleToken(
         color: '#ffe875',
         stroke: '#4f1e0a',
         strokeThickness: 3,
-        fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+        fontFamily: 'Nunito, Segoe UI, sans-serif'
       })
       .setOrigin(0.5);
     container.add([icon, starTag, caption]);
@@ -364,7 +364,7 @@ export function createCollectibleToken(
         color: '#ffd1d1',
         stroke: '#3b0c0c',
         strokeThickness: 3,
-        fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+        fontFamily: 'Nunito, Segoe UI, sans-serif'
       })
       .setOrigin(0.5);
     container.add([icon, cross, caption]);
@@ -393,7 +393,7 @@ export function createCollectibleToken(
       color: isHighlightedNext ? '#ffe875' : '#fffaf0',
       stroke: '#2b1b12',
       strokeThickness: 3,
-      fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+      fontFamily: 'Nunito, Segoe UI, sans-serif'
     })
     .setOrigin(0.5);
 
@@ -407,7 +407,7 @@ export function createCollectibleToken(
         color: isHighlightedNext ? '#2b1b12' : '#fff5df',
         backgroundColor: isHighlightedNext ? '#ffd23f' : '#735845',
         padding: { x: 4, y: 1 },
-        fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+        fontFamily: 'Nunito, Segoe UI, sans-serif'
       })
       .setOrigin(0.5);
     container.add(badge);

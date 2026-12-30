@@ -421,7 +421,7 @@ export class PlayScene extends Phaser.Scene {
         fontSize: '13.5px',
         fontStyle: 'bold',
         color: '#fff8e1',
-        fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+        fontFamily: 'Nunito, Segoe UI, sans-serif'
       })
       .setOrigin(0.5);
 
@@ -432,7 +432,7 @@ export class PlayScene extends Phaser.Scene {
         align: 'center',
         wordWrap: { width: 344 },
         lineSpacing: 4,
-        fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+        fontFamily: 'Nunito, Segoe UI, sans-serif'
       })
       .setOrigin(0.5);
 
@@ -520,7 +520,7 @@ export class PlayScene extends Phaser.Scene {
             color: '#fff9e6',
             backgroundColor: '#2b1e16cc',
             padding: { x: 10, y: 6 },
-            fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+            fontFamily: 'Nunito, Segoe UI, sans-serif'
           })
           .setOrigin(0.5)
           .setDepth(35);
@@ -584,7 +584,7 @@ export class PlayScene extends Phaser.Scene {
         color,
         stroke: '#2b150a',
         strokeThickness: 4,
-        fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+        fontFamily: 'Nunito, Segoe UI, sans-serif'
       })
       .setOrigin(0.5)
       .setDepth(45);
@@ -1474,7 +1474,7 @@ export class PlayScene extends Phaser.Scene {
           color: '#ffe285',
           stroke: '#3b160c',
           strokeThickness: 4,
-          fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+          fontFamily: 'Nunito, Segoe UI, sans-serif'
         })
         .setOrigin(0.5)
         .setAlpha(0);
@@ -1486,7 +1486,7 @@ export class PlayScene extends Phaser.Scene {
           color: '#fff8e6',
           stroke: '#5e1a12',
           strokeThickness: 6,
-          fontFamily: 'Playfair Display, Georgia, serif'
+          fontFamily: 'Baloo 2, Segoe UI, sans-serif'
         })
         .setOrigin(0.5)
         .setScale(0.6)
@@ -1496,7 +1496,7 @@ export class PlayScene extends Phaser.Scene {
         .text(cx, cy + 138, t('canvasCookSkip'), {
           fontSize: '11px',
           color: '#f5e4bc',
-          fontFamily: 'Be Vietnam Pro, Segoe UI, sans-serif'
+          fontFamily: 'Nunito, Segoe UI, sans-serif'
         })
         .setOrigin(0.5)
         .setAlpha(0);

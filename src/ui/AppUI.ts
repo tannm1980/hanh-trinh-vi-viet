@@ -1127,7 +1127,7 @@ export class AppUI {
               </div>
               <div class="level-meta">
                 <div class="level-name">${t('levelPrefix')} ${lvl.id}: ${lvl.dishName}</div>
-                <div class="level-sub">${lvl.region} · ${lvl.subtitle}</div>
+                <div class="level-sub">${lvl.region}</div>
                 <div class="level-tags">
                   ${tags.map((tg) => `<span class="mini-tag">${tg}</span>`).join('')}
                 </div>
@@ -1190,27 +1190,27 @@ export class AppUI {
 
           <div class="arcade-pair-grid">
             <button class="arcade-tile arcade-tile-endless ${endlessUnlocked ? '' : 'locked'}" id="btn-endless-top">
-              <div class="arcade-tile-icon">${endlessUnlocked ? bestRank.icon : '🔒'}</div>
-              <div class="arcade-tile-text">
-                <div class="arcade-tile-title">${t('tileEndlessTitle')}</div>
-                <div class="arcade-tile-sub">${
-                  endlessUnlocked
-                    ? `${t('endlessBestPrefix')}: ${save.endlessBestScore}${t('ptsShort')}`
-                    : t('tileUnlockHint')
-                }</div>
+              <div class="arcade-tile-head">
+                <span>${endlessUnlocked ? bestRank.icon : '🔒'}</span>
+                <span>${t('tileEndlessTitle')}</span>
               </div>
+              <div class="arcade-tile-sub">${
+                endlessUnlocked
+                  ? `${t('endlessBestPrefix')}: ${save.endlessBestScore}${t('ptsShort')}`
+                  : t('tileUnlockHint')
+              }</div>
             </button>
 
             <button class="arcade-tile arcade-tile-daily ${endlessUnlocked ? '' : 'locked'}" id="btn-daily-top">
-              <div class="arcade-tile-icon">${endlessUnlocked ? '📅' : '🔒'}</div>
-              <div class="arcade-tile-text">
-                <div class="arcade-tile-title">${t('tileDailyTitle')}</div>
-                <div class="arcade-tile-sub">${
-                  endlessUnlocked
-                    ? t('tileTodayBest', { best: this.saveMgr.getDailyBest(getUtcDateKey()) })
-                    : t('tileUnlockHint')
-                }</div>
+              <div class="arcade-tile-head">
+                <span>${endlessUnlocked ? '📅' : '🔒'}</span>
+                <span>${t('tileDailyTitle')}</span>
               </div>
+              <div class="arcade-tile-sub">${
+                endlessUnlocked
+                  ? t('tileTodayBest', { best: this.saveMgr.getDailyBest(getUtcDateKey()) })
+                  : t('tileUnlockHint')
+              }</div>
             </button>
           </div>
 

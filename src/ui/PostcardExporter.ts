@@ -420,7 +420,7 @@ export async function generateDishPostcard(rawLevel: LevelConfig, stars: number)
   ctx.stroke();
 
   ctx.fillStyle = '#9e231b';
-  ctx.font = '800 28px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.font = '800 28px "Nunito", "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(
     en ? 'RECIPE POSTCARD · FLAVORS OF VIETNAM' : 'BƯU THIẾP SỔ BẾP · HÀNH TRÌNH VỊ VIỆT',
@@ -464,11 +464,11 @@ export async function generateDishPostcard(rawLevel: LevelConfig, stars: number)
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#9e231b';
-  ctx.font = '800 60px "Playfair Display", Georgia, serif';
+  ctx.font = '800 60px "Baloo 2", "Segoe UI", sans-serif';
   ctx.fillText(level.dishName, W / 2, 514);
 
   ctx.fillStyle = '#5c4637';
-  ctx.font = '700 27px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.font = '700 27px "Nunito", "Segoe UI", sans-serif';
   ctx.fillText(`${level.regionLabel} · ${level.region}`, W / 2, 558);
 
   const starStr = '⭐'.repeat(Math.max(1, stars)) + '☆'.repeat(Math.max(0, 3 - Math.max(1, stars)));
@@ -484,21 +484,21 @@ export async function generateDishPostcard(rawLevel: LevelConfig, stars: number)
 
   ctx.textAlign = 'left';
   ctx.fillStyle = '#9e231b';
-  ctx.font = '800 24px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.font = '800 24px "Nunito", "Segoe UI", sans-serif';
   ctx.fillText(en ? '💡 FUN CULINARY FACT' : '💡 ĐIỀU THÚ VỊ VỀ MÓN ĂN', 124, 684);
 
   ctx.fillStyle = '#2b1e16';
-  ctx.font = '500 25px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.font = '500 25px "Nunito", "Segoe UI", sans-serif';
   wrapText(ctx, level.recipe.funFact, 124, 728, W - 248, 36, 4);
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#5c4637';
-  ctx.font = '700 22px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.font = '700 22px "Nunito", "Segoe UI", sans-serif';
   const ingText = level.ingredients.map((i) => `${i.emoji} ${i.shortName}`).join('   ·   ');
   ctx.fillText(ingText, W / 2, 938);
 
   ctx.fillStyle = '#8a5f1e';
-  ctx.font = '700 22px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.font = '700 22px "Nunito", "Segoe UI", sans-serif';
   ctx.fillText(
     en
       ? 'Play free at flavors.gaohop.com · GaoHop Studio'
@@ -557,7 +557,7 @@ export async function generateEndlessPostcard(
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#9e231b';
-  ctx.font = '800 30px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.font = '800 30px "Nunito", "Segoe UI", sans-serif';
   ctx.fillText(
     en ? '5-TIER ENDLESS KITCHEN · FLAVORS OF VIETNAM' : 'BẾP VÔ TẬN 5 TẦNG · HÀNH TRÌNH VỊ VIỆT',
     W / 2,
@@ -567,11 +567,11 @@ export async function generateEndlessPostcard(
   drawCharacterMiniature(ctx, charId, W / 2, 286, 1.75);
 
   ctx.fillStyle = '#5c4637';
-  ctx.font = '700 26px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.font = '700 26px "Nunito", "Segoe UI", sans-serif';
   ctx.fillText(en ? 'CHEF RANK EARNED' : 'DANH HIỆU ĐẠT ĐƯỢC', W / 2, 466);
 
   ctx.fillStyle = '#9e231b';
-  ctx.font = '800 52px "Playfair Display", Georgia, serif';
+  ctx.font = '800 52px "Baloo 2", "Segoe UI", sans-serif';
   ctx.fillText(`${rank.icon} ${rankTitle}`, W / 2, 534);
 
   drawRoundedRect(ctx, 110, 580, W - 220, 260, 24);
@@ -582,19 +582,19 @@ export async function generateEndlessPostcard(
   ctx.stroke();
 
   ctx.fillStyle = '#5c4637';
-  ctx.font = '700 23px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.font = '700 23px "Nunito", "Segoe UI", sans-serif';
   ctx.fillText(en ? 'SCORE' : 'ĐIỂM LẦN NÀY', W / 2 - 210, 638);
   ctx.fillText(en ? 'BEST RECORD' : 'KỶ LỤC CAO NHẤT', W / 2 + 210, 638);
 
   ctx.fillStyle = '#9e231b';
-  ctx.font = '800 84px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.font = '800 84px "Nunito", "Segoe UI", sans-serif';
   ctx.fillText(`${score}`, W / 2 - 210, 732);
 
   ctx.fillStyle = '#c48418';
   ctx.fillText(`${bestScore}`, W / 2 + 210, 732);
 
   ctx.fillStyle = '#5c4637';
-  ctx.font = '700 23px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.font = '700 23px "Nunito", "Segoe UI", sans-serif';
   ctx.fillText(
     en
       ? `🌄 Reached: ${biomeLabel}   ·   🔥 Max Combo: ${maxCombo}`
@@ -604,7 +604,7 @@ export async function generateEndlessPostcard(
   );
 
   ctx.fillStyle = '#8a5f1e';
-  ctx.font = '700 24px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.font = '700 24px "Nunito", "Segoe UI", sans-serif';
   ctx.fillText(
     en
       ? `Beat this record with ${heroName} at flavors.gaohop.com!`

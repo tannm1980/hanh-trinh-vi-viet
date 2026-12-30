@@ -9,6 +9,8 @@
   --gold-bright: #f7ca4f;
   --bamboo: #3f6e45;
   --shadow: rgba(25, 14, 8, 0.35);
+  --font-display: 'Baloo 2', 'Segoe UI', system-ui, sans-serif;
+  --font-ui: 'Nunito', 'Segoe UI', system-ui, sans-serif;
 }
 
 * {
@@ -25,7 +27,7 @@ body {
   overflow: hidden;
   background: radial-gradient(circle at 50% 30%, #4d3225 0%, #241610 100%);
   color: var(--ink);
-  font-family: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--font-ui);
   user-select: none;
   touch-action: manipulation;
 }
@@ -69,9 +71,9 @@ body {
 
 .side-scroll-card h1 {
   margin: 0 0 10px;
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: 28px;
-  line-height: 1.15;
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 1.1;
   color: var(--ink);
 }
 
@@ -288,9 +290,10 @@ kbd {
 }
 
 .folk-title {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: var(--font-display);
   margin: 0;
   color: var(--lacquer);
+  line-height: 1.15;
 }
 
 .btn {
@@ -324,8 +327,9 @@ kbd {
   color: #fffdf5;
   border: 2.5px solid #ffe07d;
   border-radius: 16px;
-  padding: 15px 18px;
-  font-size: 16.5px;
+  padding: 14px 18px;
+  font-family: var(--font-display);
+  font-size: 18px;
   font-weight: 800;
   letter-spacing: 0.2px;
   box-shadow: 0 8px 24px rgba(181, 51, 42, 0.48), 0 0 0 0 rgba(247, 202, 79, 0.7);
@@ -641,10 +645,11 @@ kbd {
 }
 
 .map-brand {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: 18px;
+  font-family: var(--font-display);
+  font-size: 19px;
   font-weight: 800;
   color: #ffe394;
+  line-height: 1.1;
 }
 
 .map-stats {
@@ -705,25 +710,29 @@ kbd {
 
 .region-heading {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
+  gap: 8px;
   margin-bottom: 8px;
   padding: 0 4px;
 }
 
 .region-heading h3 {
   margin: 0;
-  font-size: 13px;
+  font-family: var(--font-display);
+  font-size: 14px;
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.7px;
+  letter-spacing: 0.4px;
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .region-heading span {
   font-size: 11px;
   color: var(--ink-soft);
-  font-weight: 600;
+  font-weight: 700;
+  text-align: right;
 }
 
 .level-list {
@@ -735,8 +744,8 @@ kbd {
 .level-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 9px;
+  padding: 9px 10px;
   border-radius: 13px;
   background: rgba(255, 252, 244, 0.92);
   border: 1.5px solid rgba(196, 146, 59, 0.45);
@@ -777,21 +786,19 @@ kbd {
 }
 
 .level-name {
-  font-size: 14px;
+  font-family: var(--font-display);
+  font-size: 15px;
   font-weight: 800;
+  line-height: 1.2;
   color: var(--ink);
-  display: flex;
-  align-items: center;
-  gap: 5px;
 }
 
 .level-sub {
   font-size: 11.5px;
+  font-weight: 600;
   color: var(--ink-soft);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  margin-top: 1px;
+  line-height: 1.3;
 }
 
 .level-tags {
@@ -833,8 +840,8 @@ kbd {
 
 .finale-banner h3 {
   margin: 0;
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: 17px;
+  font-family: var(--font-display);
+  font-size: 18px;
 }
 
 .finale-banner p {
@@ -879,8 +886,10 @@ kbd {
 }
 
 .hud-dish-title {
-  font-size: 13px;
+  font-family: var(--font-display);
+  font-size: 15px;
   font-weight: 800;
+  line-height: 1.15;
   color: #ffe391;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
 }
@@ -1193,11 +1202,11 @@ kbd {
 }
 
 .level-badge-img {
-  width: 52px;
-  height: 52px;
+  width: 46px;
+  height: 46px;
   padding: 0;
   overflow: hidden;
-  border-radius: 13px;
+  border-radius: 12px;
   background: #fdf6e3;
 }
 
@@ -1698,10 +1707,8 @@ kbd {
 }
 
 .map-header-slim .map-brand {
-  font-size: 16.5px;
+  font-size: 18.5px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .header-actions {
@@ -1783,15 +1790,17 @@ kbd {
 }
 
 .qp-title {
-  font-size: 16px;
+  font-family: var(--font-display);
+  font-size: 18px;
   font-weight: 800;
   color: #fffdf5;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 .qp-sub {
-  font-size: 11.5px;
-  color: rgba(255, 246, 224, 0.88);
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 246, 224, 0.9);
   margin-top: 2px;
 }
 
@@ -1801,10 +1810,11 @@ kbd {
   text-align: center;
   background: linear-gradient(180deg, #ffe796 0%, #f2c14e 100%);
   color: #2b150a;
-  font-size: 13.5px;
+  font-family: var(--font-display);
+  font-size: 15.5px;
   font-weight: 800;
   letter-spacing: 0.4px;
-  padding: 9px 12px;
+  padding: 8px 12px;
   border-radius: 11px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
 }
@@ -1817,12 +1827,14 @@ kbd {
 
 .arcade-tile {
   border-radius: 13px;
-  padding: 9px 10px;
+  padding: 9px 7px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 2px;
   cursor: pointer;
-  text-align: left;
+  text-align: center;
   min-width: 0;
   transition: transform 0.12s ease;
 }
@@ -1842,36 +1854,26 @@ kbd {
 }
 
 .arcade-tile.locked {
-  opacity: 0.72;
+  opacity: 0.78;
 }
 
-.arcade-tile-icon {
-  font-size: 21px;
-  flex-shrink: 0;
-}
-
-.arcade-tile-text {
-  min-width: 0;
-  flex: 1;
-}
-
-.arcade-tile-title {
-  font-size: 12.5px;
+.arcade-tile-head {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: 14px;
   font-weight: 800;
+  line-height: 1.15;
   color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .arcade-tile-sub {
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 700;
   color: var(--ink-soft);
-  margin-top: 1px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.2;
 }
 
 .bottom-dock {
